@@ -1,5 +1,5 @@
 /** Reward data maintained by tools/updateSocp.mts. */
-// SoCP drop list updated 28 November 2026
+// SoCP drop list updated 30 November 2026
 export const dailySpecials = {
   "Five": {
     "min": 10,
@@ -43,7 +43,8 @@ export const dailySpecials = {
       "peppermint-scented socks",
       "pine cone",
       "reindeer hammer",
-      "stuffed kraken"
+      "stuffed kraken",
+      "deck of tropical cards"
     ]
   },
   "Three": {
