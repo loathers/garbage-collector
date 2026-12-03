@@ -1,5 +1,5 @@
 /** Reward data maintained by tools/updateSocp.mts. */
-// SoCP drop list updated 30 November 2026
+// SoCP drop list updated 2 December 2026
 export const dailySpecials = {
   "Five": {
     "min": 10,
@@ -93,7 +93,8 @@ export const dailySpecials = {
       "sucker hakama",
       "sucker kabuto",
       "sucker tachi",
-      "tinsel orb"
+      "tinsel orb",
+      "carnivorous potted plant"
     ]
   },
   "Two": {
