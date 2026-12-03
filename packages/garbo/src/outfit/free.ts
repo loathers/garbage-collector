@@ -106,7 +106,10 @@ export function freeFightOutfit(
   }
 
   if (location.environment === "underwater") outfit.modifier.push("+sea");
-  if (MonodentOfTheSea.waveZone() === location && !have($effect`Fishy`)) {
+  if (
+    MonodentOfTheSea.waveZone()?.id === location.id &&
+    !have($effect`Fishy`)
+  ) {
     outfit.equip($item`Monodent of the Sea`);
   }
 
