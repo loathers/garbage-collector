@@ -90,7 +90,7 @@ function findDonateMonster(
   const incomplete = queryEggNetIncomplete();
   const priority = queryEggNetPriority();
   if (incomplete.size === 0) return undefined;
-  const maxMonsterId = $monster`rose garden ghost`.id; // Last Update Oct 8 2026
+  const maxMonsterId = $monster`attentive demon`.id; // Last Update Dec 3 2026
   const banned = new Set<Monster>([
     ...$monsters
       .all()
