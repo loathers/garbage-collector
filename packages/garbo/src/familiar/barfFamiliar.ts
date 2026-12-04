@@ -227,11 +227,10 @@ export function shouldTargetAngryTourists(): boolean {
   // Evaluate the prospective sniff explicitly, so the current sniff cannot
   // determine whether the familiar that benefits from changing it is worthwhile.
   const monsterRates = expectedBarfMonsterRates($monster`angry tourist`);
-  const itemDropValue =
-    sum(
-      [...monsterRates.entries()],
-      ([monster, rate]) => rate * expectedItemDropValue(monster),
-    );
+  const itemDropValue = sum(
+    [...monsterRates.entries()],
+    ([monster, rate]) => rate * expectedItemDropValue(monster),
+  );
   const familiars = menu(
     { target: monsterRates, location: $location`Barf Mountain` },
     { mode: "barf", cupidBowValues: new Map() },
