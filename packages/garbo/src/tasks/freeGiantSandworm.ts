@@ -44,6 +44,7 @@ import { GarboFreeFightTask } from "./freeFight/lib";
 import { sandwormFamiliar } from "../familiar/sandwormFamiliar";
 import { sober } from "../lib";
 import { safeSweatBulletCasts } from "../resources/bloodCubicZirconia";
+import { everythingLooksSpec } from "../resources/blackSunglasses";
 import { acquire } from "../acquire";
 
 function sandwormSpec(spec: OutfitSpec = {}): OutfitSpec {
@@ -243,6 +244,7 @@ const SANDWORM_TASK_DEFINITIONS = [
     combat: new GarboStrategy(() =>
       sandwormMacro().trySkill($skill`Free-For-All`),
     ),
+    outfit: () => sandwormOutfit(everythingLooksSpec()()),
     combatCount: () => (!have($effect`Everything Looks Red`) ? 1 : 0),
   },
   {
@@ -298,14 +300,16 @@ const SANDWORM_TASK_DEFINITIONS = [
     ),
     outfit: () =>
       sandwormOutfit(
-        have($skill`Fondeluge`)
-          ? {}
-          : have($item`Jurassic Parka`)
-            ? {
-                shirt: $items`Jurassic Parka`,
-                modes: { parka: "dilophosaur" },
-              }
-            : {},
+        everythingLooksSpec(
+          have($skill`Fondeluge`)
+            ? {}
+            : have($item`Jurassic Parka`)
+              ? {
+                  shirt: $items`Jurassic Parka`,
+                  modes: { parka: "dilophosaur" },
+                }
+              : {},
+        )(),
       ),
     combatCount: () => (!have($effect`Everything Looks Yellow`) ? 1 : 0),
   },
