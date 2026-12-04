@@ -18670,7 +18670,7 @@ function isQuickCombat() {
 }
 
 /** Reward data maintained by tools/updateSocp.mts. */
-// SoCP drop list updated 30 November 2026
+// SoCP drop list updated 2 December 2026
 var dailySpecials = {
   "Five": {
     "min": 10,
@@ -18685,7 +18685,7 @@ var dailySpecials = {
   "Three": {
     "min": 501,
     "max": 1500,
-    "items": ["C.B.F.G.", "ChibiBuddy™ (off)", "Crimbuccaneer premium booty sack", "Crimbuccaneer squirtblunderbuss", "Elf Guard honor present", "Elf Guard squirtgun", "Fuzzby", "Satan hat", "antique nutcracker beard", "antique nutcracker boots", "antique nutcracker cape", "antique nutcracker drumstick", "antique nutcracker epaulets", "antique nutcracker hat", "antique nutcracker pants", "antique nutcracker sword", "antique nutcracker waistcoat", "augmented-reality shades", "biomechanical crimborg helmet", "biomechanical crimborg leg armor", "candy egg deviler", "cheerful Crimbo sweater", "cheerful pajama pants", "crystal belt buckle", "depleted Crimbonium football helmet", "dusty Crimbo crate", "electronic dulcimer pants", "elven tambourine", "fitness wristband", "golden fleece", "lucky napkin", "miniature goose mask", "nylon Christmas stockings", "portable steam unit", "roboduck-on-a-string", "saffron antaravasaka", "snow belly", "snow hat", "snow pants", "sucker hakama", "sucker kabuto", "sucker tachi", "tinsel orb"]
+    "items": ["C.B.F.G.", "ChibiBuddy™ (off)", "Crimbuccaneer premium booty sack", "Crimbuccaneer squirtblunderbuss", "Elf Guard honor present", "Elf Guard squirtgun", "Fuzzby", "Satan hat", "antique nutcracker beard", "antique nutcracker boots", "antique nutcracker cape", "antique nutcracker drumstick", "antique nutcracker epaulets", "antique nutcracker hat", "antique nutcracker pants", "antique nutcracker sword", "antique nutcracker waistcoat", "augmented-reality shades", "biomechanical crimborg helmet", "biomechanical crimborg leg armor", "candy egg deviler", "cheerful Crimbo sweater", "cheerful pajama pants", "crystal belt buckle", "depleted Crimbonium football helmet", "dusty Crimbo crate", "electronic dulcimer pants", "elven tambourine", "fitness wristband", "golden fleece", "lucky napkin", "miniature goose mask", "nylon Christmas stockings", "portable steam unit", "roboduck-on-a-string", "saffron antaravasaka", "snow belly", "snow hat", "snow pants", "sucker hakama", "sucker kabuto", "sucker tachi", "tinsel orb", "carnivorous potted plant"]
   },
   "Two": {
     "min": 1501,
@@ -20532,7 +20532,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"4946cfb6d24674e1c2958a12145b27e76ef8d57e"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"9e83a7cfed390dce2d15309ef2f0941440094875"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
@@ -28953,7 +28953,7 @@ function findDonateMonster(onlyFree) {
   var incomplete = queryEggNetIncomplete();
   var priority = queryEggNetPriority();
   if (incomplete.size === 0) return undefined;
-  var maxMonsterId = $monster`rose garden ghost`.id; // Last Update Oct 8 2026
+  var maxMonsterId = $monster`attentive demon`.id; // Last Update Dec 3 2026
   var banned = new Set([].concat(_toConsumableArray($monsters.all().filter(x => x.attributes.includes("BOSS") || x.attributes.includes("NOCOPY") || onlyFree && !x.attributes.includes("FREE"))), _toConsumableArray($monsters`quadfaerie, cursed villager, plywood cultists, barrow wraith?, Source Agent`)));
   // Find the monster that needs the most eggs, adding in a small amount of variance as a tiebreaker
   var monster = findMonster(m => m.id <= maxMonsterId && incomplete.has(m) && !banned.has(m), m => 100 - (incomplete.get(m ?? kolmafia.Monster.none) ?? 0) + (priority.get(m) ?? 0) * 1000 + Math.sin((kolmafia.toInt(kolmafia.myId()) << 5) + kolmafia.myDaycount() + m.id));
