@@ -37,6 +37,7 @@ import {
 } from "./lib";
 import { mimicExperienceNeeded } from "../resources/chestMimic";
 import { stillsuitBonus } from "../resources/stillsuit";
+import { everythingLooksEquipment } from "../resources/blackSunglasses";
 import { globalOptions } from "../config";
 import { experienceChargingValue } from "../familiar/experienceFamiliars";
 import { shouldAvoidTemporaryCupidBowSwap } from "../familiar/toyCupidBowValue";
@@ -73,6 +74,8 @@ export type FreeFightOutfitMenuOptions = {
   familiarOptions?: Omit<FamiliarMenuOptions, "outcomes">;
   // Remaining fights in a stint that requires a familiar from the spec or wanderer plan.
   combatCount?: number;
+  // The fight grants an Everything Looks effect, so wear gear that shortens it if a slot is free.
+  everythingLooks?: boolean;
 };
 export function freeFightOutfit(
   spec: OutfitSpec = {},
@@ -103,6 +106,11 @@ export function freeFightOutfit(
       outfit.equip($item`blood cubic zirconia`);
     }
     if (wanderTarget.useFeesh) outfit.equip($item`Monodent of the Sea`);
+  }
+
+  // After the wanderer's gear, so these never take a slot that a peridot or BCZ target needs
+  if (options.everythingLooks) {
+    for (const item of everythingLooksEquipment()) outfit.equip(item);
   }
 
   if (location.environment === "underwater") outfit.modifier.push("+sea");
