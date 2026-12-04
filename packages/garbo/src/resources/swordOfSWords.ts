@@ -1,6 +1,7 @@
 import { itemDropsArray } from "kolmafia";
 import { clamp, get, maxBy, sum } from "libram";
 import { garboValue } from "../garboValue";
+import { expectedItemDropValue } from "../lib";
 
 export function swordItemDropObjective(farmingItemDropValue: number): {
   valuePerItemDrop: number;
@@ -20,10 +21,7 @@ export function swordItemDropObjective(farmingItemDropValue: number): {
   );
 
   return {
-    valuePerItemDrop: sum(
-      boostableDrops,
-      ({ drop, rate }) => ((rate / 100) * garboValue(drop)) / 100,
-    ),
+    valuePerItemDrop: expectedItemDropValue(copiedMonster),
     maximumItemDrop: Math.ceil(100 * (100 / mostValuableItemRate - 1)),
   };
 }

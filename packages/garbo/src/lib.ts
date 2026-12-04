@@ -1016,8 +1016,10 @@ export type RequireAtLeastOne<T, K = keyof T> = K extends keyof T
   ? Partial<T> & { [k in K]: T[K] }
   : never;
 
-export const expectedDropValue = (monster: Monster) =>
+export const expectedItemDropValue = (monster: Monster) =>
   sum(
-    itemDropsArray(monster),
-    ({ drop, rate }) => (rate / 100) * garboValue(drop),
+    itemDropsArray(monster).filter(
+      ({ rate, type }) => rate > 0 && rate < 100 && type !== "f",
+    ),
+    ({ drop, rate }) => ((rate / 100) * garboValue(drop)) / 100,
   );
