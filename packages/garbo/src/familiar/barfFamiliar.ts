@@ -26,7 +26,7 @@ import {
 } from "libram";
 import { NumericModifier } from "libram/dist/modifierTypes";
 import { bonusGear } from "../outfit/dropsgear";
-import { expectedDropValue, HIGHLIGHT } from "../lib";
+import { expectedItemDropValue, HIGHLIGHT } from "../lib";
 import { computeBarfOutfit } from "../outfit/barf";
 import { estimatedGarboTurns } from "../turns";
 import { getAllDrops } from "./dropFamiliars";
@@ -230,8 +230,8 @@ export function shouldTargetAngryTourists(): boolean {
   const itemDropValue =
     sum(
       [...monsterRates.entries()],
-      ([monster, rate]) => rate * expectedDropValue(monster),
-    ) / 100;
+      ([monster, rate]) => rate * expectedItemDropValue(monster),
+    );
   const familiars = menu(
     { target: monsterRates, location: $location`Barf Mountain` },
     { mode: "barf", cupidBowValues: new Map() },

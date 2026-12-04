@@ -39,7 +39,7 @@ import { FarmingMethod, globalOptions } from "./config";
 import { completeBarfQuest } from "./resources/realm";
 import { FarmingContext } from "./tasks/context";
 import { garboValue } from "./garboValue";
-import { expectedDropValue, songboomMeat } from "./lib";
+import { expectedItemDropValue, songboomMeat } from "./lib";
 import { haveEnoughBanishes } from "./resources/banish";
 
 export function averageRedTaffyValue(): number {
@@ -168,12 +168,10 @@ class FarmingStrategySkeleton {
   }
 
   itemDropValue(): number {
-    return (
-      sum(
-        [...adventureTargetToWeightedMap(this.location).entries()],
-        ([monster, monsterWeight]) =>
-          monsterWeight * expectedDropValue(monster),
-      ) / 100
+    return sum(
+      [...adventureTargetToWeightedMap(this.location).entries()],
+      ([monster, monsterWeight]) =>
+        monsterWeight * expectedItemDropValue(monster),
     );
   }
 

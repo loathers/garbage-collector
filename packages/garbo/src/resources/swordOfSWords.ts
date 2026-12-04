@@ -1,7 +1,7 @@
 import { itemDropsArray } from "kolmafia";
 import { clamp, get, maxBy, sum } from "libram";
 import { garboValue } from "../garboValue";
-import { expectedDropValue } from "../lib";
+import { expectedItemDropValue } from "../lib";
 
 export function swordItemDropObjective(farmingItemDropValue: number): {
   valuePerItemDrop: number;
@@ -9,15 +9,19 @@ export function swordItemDropObjective(farmingItemDropValue: number): {
 } {
   const copiedMonster = get("swordOfSWordsMonster");
   if (!copiedMonster) return { valuePerItemDrop: farmingItemDropValue };
-  const positiveRateDrops = itemDropsArray(copiedMonster).filter(
-    ({ rate }) => rate > 0,
+
+  const boostableDrops = itemDropsArray(copiedMonster).filter(
+    ({ rate, type }) => rate > 0 && rate < 100 && type !== "f",
   );
-  if (!positiveRateDrops.length) return { valuePerItemDrop: 0 };
-  const { rate: mostValuableItemRate } = maxBy(positiveRateDrops, ({ drop }) =>
-    garboValue(drop),
+  if (!boostableDrops.length) return { valuePerItemDrop: 0 };
+
+  const { rate: mostValuableItemRate } = maxBy(
+    boostableDrops,
+    ({ drop }) => garboValue(drop),
   );
+
   return {
-    valuePerItemDrop: expectedDropValue(copiedMonster),
+    valuePerItemDrop: expectedItemDropValue(copiedMonster),
     maximumItemDrop: Math.ceil(100 * (100 / mostValuableItemRate - 1)),
   };
 }
@@ -25,9 +29,12 @@ export function swordItemDropObjective(farmingItemDropValue: number): {
 export function swordDropValue(itemDrop: number): number {
   const copiedMonster = get("swordOfSWordsMonster");
   if (!copiedMonster) return 0;
+
   return sum(
     itemDropsArray(copiedMonster),
-    ({ rate, drop }) =>
-      (clamp((rate * (100 + itemDrop)) / 100, 0, 100) * garboValue(drop)) / 100,
+    ({ rate, drop, type }) => {
+      const adjustedRate = type === "f" ? rate : (rate * (100 + itemDrop)) / 100;
+      return (clamp(adjustedRate, 0, 100) * garboValue(drop)) / 100;
+    }
   );
 }
