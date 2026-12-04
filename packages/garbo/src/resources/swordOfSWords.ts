@@ -15,9 +15,8 @@ export function swordItemDropObjective(farmingItemDropValue: number): {
   );
   if (!boostableDrops.length) return { valuePerItemDrop: 0 };
 
-  const { rate: mostValuableItemRate } = maxBy(
-    boostableDrops,
-    ({ drop }) => garboValue(drop),
+  const { rate: mostValuableItemRate } = maxBy(boostableDrops, ({ drop }) =>
+    garboValue(drop),
   );
 
   return {
@@ -30,11 +29,8 @@ export function swordDropValue(itemDrop: number): number {
   const copiedMonster = get("swordOfSWordsMonster");
   if (!copiedMonster) return 0;
 
-  return sum(
-    itemDropsArray(copiedMonster),
-    ({ rate, drop, type }) => {
-      const adjustedRate = type === "f" ? rate : (rate * (100 + itemDrop)) / 100;
-      return (clamp(adjustedRate, 0, 100) * garboValue(drop)) / 100;
-    }
-  );
+  return sum(itemDropsArray(copiedMonster), ({ rate, drop, type }) => {
+    const adjustedRate = type === "f" ? rate : (rate * (100 + itemDrop)) / 100;
+    return (clamp(adjustedRate, 0, 100) * garboValue(drop)) / 100;
+  });
 }
