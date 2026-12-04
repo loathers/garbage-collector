@@ -20532,7 +20532,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"25da358e0edfece98494c7ea1b26855ac4aed6e3"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"7dbec48f67230fe07cfa90d310dc0e4c00bdbf0b"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
@@ -20944,10 +20944,14 @@ function marginalFamWeightValue() {
 function mainStatLevel(level) {
   return (level - 1) ** 2 + 4;
 }
-var expectedDropValue = monster => sum(kolmafia.itemDropsArray(monster), _ref7 => {
-  var drop = _ref7.drop,
-    rate = _ref7.rate;
-  return rate / 100 * garboValue(drop);
+var expectedItemDropValue = monster => sum(kolmafia.itemDropsArray(monster).filter(_ref7 => {
+  var rate = _ref7.rate,
+    type = _ref7.type;
+  return rate > 0 && rate < 100 && type !== "f";
+}), _ref8 => {
+  var drop = _ref8.drop,
+    rate = _ref8.rate;
+  return rate / 100 * garboValue(drop) / 100;
 });
 
 var DISABLE_HINT = "To stop garbo borrowing from a clan stash, set 'garbo_stashClan' to 'none'.";
@@ -21897,8 +21901,8 @@ var FarmingStrategySkeleton = /*#__PURE__*/function () {
         var _ref4 = _slicedToArray(_ref3, 2),
           monster = _ref4[0],
           monsterWeight = _ref4[1];
-        return monsterWeight * expectedDropValue(monster);
-      }) / 100;
+        return monsterWeight * expectedItemDropValue(monster);
+      });
     }
   }, {
     key: "meatDropValue",
@@ -24044,20 +24048,21 @@ function swordItemDropObjective(farmingItemDropValue) {
   if (!copiedMonster) return {
     valuePerItemDrop: farmingItemDropValue
   };
-  var positiveRateDrops = kolmafia.itemDropsArray(copiedMonster).filter(_ref => {
-    var rate = _ref.rate;
-    return rate > 0;
+  var boostableDrops = kolmafia.itemDropsArray(copiedMonster).filter(_ref => {
+    var rate = _ref.rate,
+      type = _ref.type;
+    return rate > 0 && rate < 100 && type !== "f";
   });
-  if (!positiveRateDrops.length) return {
+  if (!boostableDrops.length) return {
     valuePerItemDrop: 0
   };
-  var _maxBy = maxBy(positiveRateDrops, _ref2 => {
+  var _maxBy = maxBy(boostableDrops, _ref2 => {
       var drop = _ref2.drop;
       return garboValue(drop);
     }),
     mostValuableItemRate = _maxBy.rate;
   return {
-    valuePerItemDrop: expectedDropValue(copiedMonster),
+    valuePerItemDrop: expectedItemDropValue(copiedMonster),
     maximumItemDrop: Math.ceil(100 * (100 / mostValuableItemRate - 1))
   };
 }
@@ -24066,8 +24071,10 @@ function swordDropValue(itemDrop) {
   if (!copiedMonster) return 0;
   return sum(kolmafia.itemDropsArray(copiedMonster), _ref3 => {
     var rate = _ref3.rate,
-      drop = _ref3.drop;
-    return clamp(rate * (100 + itemDrop) / 100, 0, 100) * garboValue(drop) / 100;
+      drop = _ref3.drop,
+      type = _ref3.type;
+    var adjustedRate = type === "f" ? rate : rate * (100 + itemDrop) / 100;
+    return clamp(adjustedRate, 0, 100) * garboValue(drop) / 100;
   });
 }
 
@@ -34223,8 +34230,8 @@ function shouldTargetAngryTourists() {
     var _ref5 = _slicedToArray(_ref4, 2),
       monster = _ref5[0],
       rate = _ref5[1];
-    return rate * expectedDropValue(monster);
-  }) / 100;
+    return rate * expectedItemDropValue(monster);
+  });
   var familiars = menu$1({
     target: monsterRates,
     location: $location`Barf Mountain`
