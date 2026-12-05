@@ -6,7 +6,6 @@ import {
   floor,
   getWorkshed,
   haveEquipped,
-  Location,
   mallPrice,
   myAscensions,
   myLightning,
@@ -89,7 +88,7 @@ function sandwormOutfit(
   spec: OutfitSpec = {},
   options: FreeFightOutfitMenuOptions = {},
 ): Outfit {
-  return freeFightOutfit(sandwormSpec(spec), Location.none, options);
+  return freeFightOutfit(sandwormSpec(spec), $monster`giant sandworm`, options);
 }
 
 const DEFAULT_SANDWORM_TASK = {

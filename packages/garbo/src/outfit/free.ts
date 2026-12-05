@@ -37,7 +37,6 @@ import {
 } from "./lib";
 import { mimicExperienceNeeded } from "../resources/chestMimic";
 import { stillsuitBonus } from "../resources/stillsuit";
-import { everythingLooksEquipment } from "../resources/blackSunglasses";
 import { globalOptions } from "../config";
 import { experienceChargingValue } from "../familiar/experienceFamiliars";
 import { shouldAvoidTemporaryCupidBowSwap } from "../familiar/toyCupidBowValue";
@@ -108,10 +107,7 @@ export function freeFightOutfit(
     if (wanderTarget.useFeesh) outfit.equip($item`Monodent of the Sea`);
   }
 
-  // After the wanderer's gear, so these never take a slot that a peridot or BCZ target needs
-  if (options.everythingLooks) {
-    for (const item of everythingLooksEquipment()) outfit.equip(item);
-  }
+  if (options.everythingLooks) outfit.equip($item`black sunglasses`);
 
   if (location.environment === "underwater") outfit.modifier.push("+sea");
   if (
