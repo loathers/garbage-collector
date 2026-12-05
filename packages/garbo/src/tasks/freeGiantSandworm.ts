@@ -38,7 +38,7 @@ import { Macro } from "../combat";
 import { GarboStrategy } from "../combatStrategy";
 import { globalOptions } from "../config";
 import { garboValue } from "../garboValue";
-import { freeFightOutfit } from "../outfit/free";
+import { freeFightOutfit, FreeFightOutfitMenuOptions } from "../outfit/free";
 import { GarboTask } from "./engine";
 import { GarboFreeFightTask } from "./freeFight/lib";
 import { sandwormFamiliar } from "../familiar/sandwormFamiliar";
@@ -85,8 +85,11 @@ function sandwormSpec(spec: OutfitSpec = {}): OutfitSpec {
   return outfit.spec();
 }
 
-function sandwormOutfit(spec: OutfitSpec = {}): Outfit {
-  return freeFightOutfit(sandwormSpec(spec), Location.none);
+function sandwormOutfit(
+  spec: OutfitSpec = {},
+  options: FreeFightOutfitMenuOptions = {},
+): Outfit {
+  return freeFightOutfit(sandwormSpec(spec), Location.none, options);
 }
 
 const DEFAULT_SANDWORM_TASK = {
@@ -243,6 +246,7 @@ const SANDWORM_TASK_DEFINITIONS = [
     combat: new GarboStrategy(() =>
       sandwormMacro().trySkill($skill`Free-For-All`),
     ),
+    outfit: () => sandwormOutfit({}, { everythingLooks: true }),
     combatCount: () => (!have($effect`Everything Looks Red`) ? 1 : 0),
   },
   {
@@ -306,6 +310,7 @@ const SANDWORM_TASK_DEFINITIONS = [
                 modes: { parka: "dilophosaur" },
               }
             : {},
+        { everythingLooks: true },
       ),
     combatCount: () => (!have($effect`Everything Looks Yellow`) ? 1 : 0),
   },
