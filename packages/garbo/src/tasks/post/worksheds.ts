@@ -183,7 +183,7 @@ const worksheds = [
   ...$items`warbear chemistry lab, warbear LP-ROM burner`.map(
     (item) => new GarboWorkshed({ workshed: item, done: potionSetupCompleted }),
   ),
-  ...$items`snow machine, warbear jackhammer drill press, warbear auto-anvil`.map(
+  ...$items`Hell's Bell Choir, snow machine, warbear jackhammer drill press, warbear auto-anvil`.map(
     (item) => new GarboWorkshed({ workshed: item }),
   ),
 ];
