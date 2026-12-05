@@ -20532,7 +20532,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"7dbec48f67230fe07cfa90d310dc0e4c00bdbf0b"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"8e1327eb38682e662249cbbab57e78bcf10b9632"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
@@ -28863,6 +28863,7 @@ function freeFightOutfit() {
     }
     if (wanderTarget.useFeesh) outfit.equip($item`Monodent of the Sea`);
   }
+  if (options.everythingLooks) outfit.equip($item`black sunglasses`);
   if (location.environment === "underwater") outfit.modifier.push("+sea");
   if (((_MonodentOfTheSea$wav = waveZone()) === null || _MonodentOfTheSea$wav === void 0 ? void 0 : _MonodentOfTheSea$wav.id) === location.id && !have$R($effect`Fishy`)) {
     outfit.equip($item`Monodent of the Sea`);
@@ -31316,7 +31317,8 @@ function sandwormSpec() {
 }
 function sandwormOutfit() {
   var spec = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
-  return freeFightOutfit(sandwormSpec(spec), kolmafia.Location.none);
+  var options = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+  return freeFightOutfit(sandwormSpec(spec), $monster`giant sandworm`, options);
 }
 var DEFAULT_SANDWORM_TASK = {
   adventure: $monster`giant sandworm`,
@@ -31421,6 +31423,9 @@ var SANDWORM_TASK_DEFINITIONS = [{
   ready: () => drumMachineWorthIt() && have$R($skill`Free-For-All`),
   completed: () => have$R($effect`Everything Looks Red`),
   combat: new GarboStrategy(() => sandwormMacro().trySkill($skill`Free-For-All`)),
+  outfit: () => sandwormOutfit({}, {
+    everythingLooks: true
+  }),
   combatCount: () => !have$R($effect`Everything Looks Red`) ? 1 : 0
 }, {
   name: $item`shadow brick`.name,
@@ -31461,7 +31466,9 @@ var SANDWORM_TASK_DEFINITIONS = [{
     modes: {
       parka: "dilophosaur"
     }
-  } : {}),
+  } : {}, {
+    everythingLooks: true
+  }),
   combatCount: () => !have$R($effect`Everything Looks Yellow`) ? 1 : 0
 }];
 var SandwormTasks = [].concat(_toConsumableArray([{
@@ -35539,6 +35546,8 @@ var BarfTurnTasks = [{
   combat: new GarboStrategy(() => Macro.if_(globalOptions.target, Macro.meatKill()).refractedGaze().familiarActions().duplicate().skill($skill`Fondeluge`)),
   duplicate: true,
   sobriety: "sober"
+}, {
+  everythingLooks: true
 }), wanderTask("yellow ray", {
   shirt: $items`Jurassic Parka`,
   modes: {
@@ -35551,6 +35560,8 @@ var BarfTurnTasks = [{
   combat: new GarboStrategy(() => Macro.if_(globalOptions.target, Macro.meatKill()).refractedGaze().familiarActions().duplicate().skill($skill`Spit jurassic acid`)),
   sobriety: "sober",
   duplicate: true
+}, {
+  everythingLooks: true
 }), wanderTask("freefight (no items)", () => ({
   weapon: $item`Sheriff pistol`,
   acc1: $item`Sheriff badge`,
@@ -35568,6 +35579,8 @@ var BarfTurnTasks = [{
   combat: new GarboStrategy(() => Macro.if_(globalOptions.target, Macro.meatKill()).refractedGaze().familiarActions().skill($skill`Free-For-All`)),
   sobriety: "sober",
   duplicate: true
+}, {
+  everythingLooks: true
 }), wanderTask("conditional freefight", () => ({
   offhand: guaranteedBullseye() || have$R($item`spring shoes`) ? [] : $item`Roman Candelabra`,
   acc1: $item`Everfull Dart Holster`,
@@ -35587,7 +35600,8 @@ var BarfTurnTasks = [{
     outcomes: {
       win: bullseyeChance$1,
       run: 1 - bullseyeChance$1
-    }
+    },
+    everythingLooks: true
   };
 }), wanderTask("freefight", {}, {
   name: "Heavy Rains Lightning Strike",
@@ -35614,7 +35628,8 @@ var BarfTurnTasks = [{
 }, {
   familiarOptions: {
     mode: "run"
-  }
+  },
+  everythingLooks: true
 }), {
   name: "Yachtzee (Cooldown ready)",
   ready: () => romanticMonsterImpossible(),
