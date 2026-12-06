@@ -1,5 +1,5 @@
 /** Reward data maintained by tools/updateSocp.mts. */
-// SoCP drop list updated 4 December 2026
+// SoCP drop list updated 6 December 2026
 export const dailySpecials = {
   "Five": {
     "min": 10,
@@ -153,7 +153,8 @@ export const dailySpecials = {
       "Tickle-Me Emilio",
       "tiny plastic sword",
       "warbear requisition box",
-      "Elf Guard temporary (permanent) tattoo"
+      "Elf Guard temporary (permanent) tattoo",
+      "Crimbuccaneer tattoo gift certificate"
     ]
   }
 };
