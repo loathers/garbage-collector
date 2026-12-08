@@ -18343,7 +18343,7 @@ var workshedAliases = [{
   item: $item`Little Geneticist DNA-Splicing Lab`,
   aliases: ["dnalab"]
 }];
-var unaliasedSheds = $items`TakerSpace letter of Marque, cold medicine cabinet, diabolic pizza cube, portable Mayo Clinic, spinning wheel, warbear auto-anvil, warbear chemistry lab, warbear high-efficiency still, warbear induction oven, warbear jackhammer drill press, warbear LP-ROM burner`;
+var unaliasedSheds = $items`Hell's Bell Choir, TakerSpace letter of Marque, cold medicine cabinet, diabolic pizza cube, portable Mayo Clinic, spinning wheel, warbear auto-anvil, warbear chemistry lab, warbear high-efficiency still, warbear induction oven, warbear jackhammer drill press, warbear LP-ROM burner`;
 var allWorkshedAliases = [].concat(_toConsumableArray(workshedAliases.map(_ref => {
   var item = _ref.item,
     aliases = _ref.aliases;
@@ -20532,7 +20532,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"1f8489a258f7c12fa6b6bb80241a3e9fa4c01a45"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"1a5ae5078fb0985dff80997df9cb10dce8ce62d3"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
@@ -25296,7 +25296,7 @@ var worksheds = [new GarboWorkshed({
 }))), _toConsumableArray($items`warbear chemistry lab, warbear LP-ROM burner`.map(item => new GarboWorkshed({
   workshed: item,
   done: potionSetupCompleted
-}))), _toConsumableArray($items`snow machine, warbear jackhammer drill press, warbear auto-anvil`.map(item => new GarboWorkshed({
+}))), _toConsumableArray($items`Hell's Bell Choir, snow machine, warbear jackhammer drill press, warbear auto-anvil`.map(item => new GarboWorkshed({
   workshed: item
 }))));
 var SAFETY_TURNS_THRESHOLD = 25;
