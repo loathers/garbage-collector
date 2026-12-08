@@ -18670,12 +18670,12 @@ function isQuickCombat() {
 }
 
 /** Reward data maintained by tools/updateSocp.mts. */
-// SoCP drop list updated 6 December 2026
+// SoCP drop list updated 8 December 2026
 var dailySpecials = {
   "Five": {
     "min": 10,
     "max": 100,
-    "items": ["Crimbo salad", "aspirin", "bark rootbeer", "bottle of bubbles", "bubble-wrap simulator", "drive-thru burger", "elven moonshine", "industrially-crushed ice", "laser-broiled pear", "paperclip", "steamed oyster", "stuffed doppelshifter", "stuffed gray blob"]
+    "items": ["Crimbo salad", "aspirin", "bark rootbeer", "bottle of bubbles", "bubble-wrap simulator", "drive-thru burger", "elven moonshine", "industrially-crushed ice", "laser-broiled pear", "paperclip", "steamed oyster", "stuffed doppelshifter", "stuffed gray blob", "flour cookie"]
   },
   "Four": {
     "min": 101,
@@ -20532,7 +20532,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"92ccc96b43517939921f924c78bb87b6278fb782"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"c053a14f2029d955b4ac8b8ad64b9782bd2e363a"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
