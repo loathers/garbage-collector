@@ -450,7 +450,11 @@ function acquireAbortFreeRun(): GarboPostTask {
     name: "Acquire Best Free Run in Case of Abort",
     completed: () =>
       getBestAbortFreeRun() === $item`none` || have(getBestAbortFreeRun()),
-    do: () => acquire(1, getBestAbortFreeRun(), get("valueOfAdventure"), false),
+    do: () => {
+      if (!acquire(1, getBestAbortFreeRun(), get("valueOfAdventure"), false)) {
+        bestAbortFreeRun = $item.none;
+      }
+    },
   };
 }
 
