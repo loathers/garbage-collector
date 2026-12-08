@@ -20532,7 +20532,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"c053a14f2029d955b4ac8b8ad64b9782bd2e363a"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"1f8489a258f7c12fa6b6bb80241a3e9fa4c01a45"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
@@ -29659,7 +29659,11 @@ function acquireAbortFreeRun() {
   return {
     name: "Acquire Best Free Run in Case of Abort",
     completed: () => getBestAbortFreeRun() === $item`none` || have$R(getBestAbortFreeRun()),
-    do: () => acquire(1, getBestAbortFreeRun(), get$2("valueOfAdventure"), false)
+    do: () => {
+      if (!acquire(1, getBestAbortFreeRun(), get$2("valueOfAdventure"), false)) {
+        bestAbortFreeRun = $item.none;
+      }
+    }
   };
 }
 function uneffectAttunement() {
