@@ -12,7 +12,6 @@ import {
   retrievePrice,
   useFamiliar,
   useSkill,
-  visitUrl,
   weaponHands,
 } from "kolmafia";
 import {
@@ -26,6 +25,7 @@ import {
   ActionSource,
   clamp,
   CrystalBall,
+  examine,
   get,
   getAcquirePrice,
   getBanishedMonsters,
@@ -189,7 +189,7 @@ export function hasMonsterReplacers(): boolean {
 
 // We use the force while olfacting sometimes, so we'll need to refresh mafia's knowledge of olfaction
 export function refreshOlfaction(): void {
-  visitUrl(`desc_effect.php?whicheffect=${$effect`On the Trail`.descid}`);
+  examine($effect`On the Trail`);
 }
 
 // if we have olfaction, that's our primary method for ensuring crates
