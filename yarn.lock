@@ -4474,7 +4474,7 @@ __metadata:
     grimoire-kolmafia: ^0.3.36
     jiti: ^2.6.1
     kolmafia: ^5.29376.0
-    libram: ^0.11.44
+    libram: ^0.11.45
     lint-staged: ^15.2.9
     madge: ^8.0.0
     prettier: ^3.3.3
@@ -4491,7 +4491,7 @@ __metadata:
     eslint-config-garbo: "workspace:^"
     jiti: ^2.6.1
     kolmafia: ^5.29376.0
-    libram: ^0.11.44
+    libram: ^0.11.45
     lint-staged: ^15.2.9
     madge: ^8.0.0
     prettier: ^3.3.3
@@ -4547,7 +4547,7 @@ __metadata:
     grimoire-kolmafia: ^0.3.36
     jiti: ^2.6.1
     kolmafia: ^5.29376.0
-    libram: ^0.11.44
+    libram: ^0.11.45
     lint-staged: ^15.2.9
     madge: ^8.0.0
     prettier: ^3.3.3
@@ -5238,15 +5238,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"libram@npm:^0.11.44":
-  version: 0.11.44
-  resolution: "libram@npm:0.11.44"
+"libram@npm:^0.11.45":
+  version: 0.11.45
+  resolution: "libram@npm:0.11.45"
   dependencies:
     core-js: ^3.47.0
     entities: ^7.0.0
   peerDependencies:
     kolmafia: ^5.29250.0
-  checksum: 7a18ca5e0e1a66028b3321802f8c0fc182ab11f11209c9357bd0035376e5c493cca7b4702bef14c8f669ca5ad28097db8a3e303d080e02b1486b144691642409
+  checksum: f1e93ea5c907f8299226fefd5e4921293ff4b4a24be718d60f729a14919903a7dc16808ac5f84891a5c93349f19a43174f9a83659b2c1ef451b89de04f336411
   languageName: node
   linkType: hard
 
