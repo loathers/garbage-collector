@@ -12,6 +12,7 @@ import {
 } from "kolmafia";
 import {
   $class,
+  $familiar,
   $item,
   $items,
   $skill,
@@ -38,6 +39,7 @@ import {
 import { trackMarginalTurnExtraValue } from "../session";
 import { FarmingStrategy } from "../farmingStrategy";
 import { specialFamiliarOutfits } from "../familiar/specialFamiliarOutfits";
+import { canOpenRedPresent } from "../familiar/lib";
 import { stillsuitBonus } from "../resources/stillsuit";
 
 function chooseGun() {
@@ -169,6 +171,11 @@ export function computeBarfOutfit(
 
   if (getKramcoWandererChance() > 0.05) {
     outfit.equip($item`Kramco Sausage-o-Matic™`);
+  }
+
+  // Opening a big red present grants Everything Looks Red
+  if (spec.familiar === $familiar`Crimbo Shrub` && canOpenRedPresent()) {
+    outfit.equip($item`black sunglasses`);
   }
 
   if (!sim) {

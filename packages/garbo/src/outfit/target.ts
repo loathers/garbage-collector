@@ -12,7 +12,7 @@ import {
   have,
 } from "libram";
 import { freeFightFamiliar } from "../familiar/freeFightFamiliar";
-import { tuneSnapper } from "../familiar/lib";
+import { canOpenRedPresent, tuneSnapper } from "../familiar/lib";
 import { meatFamiliar, underwaterMeatFamiliar } from "../familiar/meatFamiliar";
 import { chooseBjorn } from "./bjorn";
 import { bonusGear, toyCupidBow } from "./dropsgear";
@@ -85,7 +85,10 @@ export function meatTargetOutfit(
       location?.environment !== Environment.Underwater &&
       !shouldRedigitize()
     ) {
-      outfit.equip($item`Roman Candelabra`);
+      // Blowing the purple candle grants Everything Looks Purple
+      if (outfit.equip($item`Roman Candelabra`)) {
+        outfit.equip($item`black sunglasses`);
+      }
     }
   }
 
@@ -109,6 +112,11 @@ export function meatTargetOutfit(
       );
 
   if (isCopyTarget) outfit.afterDress(() => tuneSnapper("target"));
+
+  // Opening a big red present grants Everything Looks Red
+  if (outfit.familiar === $familiar`Crimbo Shrub` && canOpenRedPresent()) {
+    outfit.equip($item`black sunglasses`);
+  }
 
   const bjornChoice = chooseBjorn(
     targetingMeat() ? BonusEquipMode.MEAT_TARGET : BonusEquipMode.FREE,
