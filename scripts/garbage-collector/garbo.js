@@ -10144,10 +10144,45 @@ function lightningBoltsRemaining() {
   return have$b() ? Math.max(0, 11 - get$2("_seadentLightningUsed")) : 0;
 }
 /**
+ * @returns Whether you're able to cast Summon a Wave today.
+ */
+function waveAvailable() {
+  return have$b() && !get$2("_seadentWaveUsed");
+}
+/**
  * @returns The current location flooded by Summon a Wave; null if none.
  */
 function waveZone() {
   return get$2("_seadentWaveZone");
+}
+/**
+ * Flood your last adventure location, equipping the Monodent if needed and
+ * restoring your outfit afterward. Checks the target shown in the choice and
+ * cancels without casting if it does't match the intended target.
+ *
+ * @param location The intended target of the wave.
+ * @returns Whether the intended location is flooded.
+ */
+function summonWave(location) {
+  if (location === kolmafia.Location.none) return false;
+  if (waveZone() === location) return true;
+  if (!waveAvailable() || location.environment === "underwater") {
+    return false;
+  }
+  return withOutfitCheckpoint(() => {
+    var _entityDecode$match;
+    if (!have$R(skills.SummonAWave) && !kolmafia.equip(item)) return false;
+    var page = kolmafia.visitUrl(`runskillz.php?pwd&action=Skillz&whichskill=${skills.SummonAWave.id}&quantity=1`, false);
+    if (!kolmafia.handlingChoice() || kolmafia.lastChoice() !== 1566) return false;
+    var target = (_entityDecode$match = kolmafia.entityDecode(page.replace(/<[^>]*>/g, "")).match(/You look upon (.*?) and contemplate flooding it with a giant wave\./)) === null || _entityDecode$match === void 0 ? void 0 : _entityDecode$match[1];
+    // Location.toString() returns the adventure name, which may contain entities.
+    if (target !== kolmafia.entityDecode(String(location))) {
+      kolmafia.runChoice(2);
+      return false;
+    }
+    kolmafia.runChoice(1);
+    return waveZone() === location;
+  });
 }
 
 var BONE_PHYLA = new Map([[$phylum`beast`, 0.3], [$phylum`bug`, 0.05], [$phylum`construct`, 0.1], [$phylum`demon`, 0.4], [$phylum`elf`, 0.5], [$phylum`fish`, 0.15], [$phylum`goblin`, 0.4], [$phylum`hobo`, 0.5], [$phylum`humanoid`, 0.4], [$phylum`orc`, 0.7], [$phylum`penguin`, 0.2], [$phylum`pirate`, 0.7], [$phylum`dude`, 0.5], [$phylum`undead`, 0.3], [$phylum`weird`, 0.2]]);
@@ -20532,7 +20567,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"03ada95394d9c4b6a999ed628b5a2701c6ac6a62"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"5c421151f9be06a76ebea539f2120e39496fa560"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
@@ -23887,6 +23922,9 @@ var gregFights = (name, haveCheck, monsterProp, fightsProp, totalCharges) => {
       })) === null || _find === void 0 ? void 0 : _find[0];
       kolmafia.abort(`Fluffy bunny is supposedly banished by ${bunnyBanish}, but this appears not to be the case; the most likely issue is that your ${fightsProp} preference is nonzero and should probably be zero.`);
     }
+    if (shouldWaveDireWarren()) {
+      summonWave($location`The Dire Warren`);
+    }
   }
   var resourceIsOccupied = () => get$2(fightsProp) > 0 && ![null, globalOptions.target].includes(get$2(monsterProp));
   return [new CopyTargetFight(name, () => haveCheck() && !resourceIsOccupied() && get$2(fightsProp) > (have$R($item`miniature crystal ball`) ? 1 : 0), () => !resourceIsOccupied() ? totalCharges() : 0, options => {
@@ -24033,6 +24071,13 @@ var emergencyChainStarters = [new CopyTargetFight("Mimic Egg (from clinic)", () 
 var copyTargetSources = [].concat(wanderSources, _toConsumableArray(conditionalSources), copySources, chainStarters, emergencyChainStarters, fakeSources);
 function copyTargetCount() {
   return sum(copyTargetSources, source => source.potential());
+}
+function shouldWaveDireWarren() {
+  return FarmingStrategy.isUnderwater() && waveAvailable() && kolmafia.haveEffect($effect`Fishy`) > copyTargetCount() + 50 &&
+  // Let's be very careful
+  kolmafia.haveEffect($effect`Driving Waterproofly`) > copyTargetCount() + 50 &&
+  // If we're forced to use other underwater breathing this could be a net negative
+  get$2("lastAdventure") === $location`The Dire Warren`;
 }
 
 /**
@@ -28372,6 +28417,17 @@ var ExtrovermectinSetup = {
     spendsTurn: () => getBunnyBanish().spendsTurn ?? false,
     limit: {
       tries: 5
+    }
+  }, {
+    name: "Wave Dire Warren",
+    ready: shouldWaveDireWarren,
+    completed: () => !waveAvailable(),
+    do: () => {
+      summonWave($location`The Dire Warren`);
+    },
+    spendsTurn: false,
+    limit: {
+      skip: 1
     }
   }]
 };
