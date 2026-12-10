@@ -20532,7 +20532,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"1a5ae5078fb0985dff80997df9cb10dce8ce62d3"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"715e2920c07f5e5031ee019063226a246f01d6a1"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
@@ -21792,6 +21792,20 @@ function chooseBanish(banishMonsters, targetMonster) {
   return available.find(method => banishedMonsters.get(method.source) === targetMonster) ??
   // Otherwise use FIFO.
   available[0] ?? null;
+}
+function getBanishedPhyla() {
+  return new Map(multiSplit("banishedPhyla", ":", ":", [kolmafia.toPhylum, String, Number]).filter(_ref => {
+    var _ref2 = _slicedToArray(_ref, 3),
+      banisher = _ref2[1],
+      turnBanished = _ref2[2];
+    return turnBanished + kolmafia.banisherDuration(banisher) > kolmafia.myTurncount();
+  }).map(_ref3 => {
+    var _ref4 = _slicedToArray(_ref3, 2),
+      phylum = _ref4[0],
+      banisher = _ref4[1];
+    var item = kolmafia.toItem(banisher);
+    return [item === $item.none ? kolmafia.toSkill(banisher) : item, phylum];
+  }));
 }
 
 function averageRedTaffyValue() {
@@ -24535,7 +24549,7 @@ function freeFightFamiliar(target) {
   return freeFightFamiliarData(target, options).familiar;
 }
 
-var crate = $monster`crate`;
+var crate$1 = $monster`crate`;
 function expectedGregs(skillSource) {
   var habitatCharges = have$R($skill`Just the Facts`) ? 3 - get$2("_monsterHabitatsRecalled", 0) : 0;
   var habitatGregs = new Array(habitatCharges).fill({
@@ -24586,7 +24600,7 @@ var isTurtlesexed = monster => get$2("_gallapagosMonster") === monster;
 var isLatted = monster => sniffedMonster() === monster;
 function crateStrategy() {
   if (!doingGregFight()) return null;
-  if (have$R($skill`Transcendent Olfaction`) && (isOlfacted(crate) || get$2("_olfactionsUsed") < 2) || have$R($skill`Long Con`) && (isConned(crate) || get$2("_longConUsed") < 4)) {
+  if (have$R($skill`Transcendent Olfaction`) && (isOlfacted(crate$1) || get$2("_olfactionsUsed") < 2) || have$R($skill`Long Con`) && (isConned(crate$1) || get$2("_longConUsed") < 4)) {
     return "Sniff";
   }
   if (have$R($item`miniature crystal ball`)) return "Orb";
@@ -24599,28 +24613,73 @@ function hasMonsterReplacers() {
   return have$R($skill`Meteor Lore`) && get$2("_macrometeoriteUses") < 10 || have$R($item`Powerful Glove`) && get$2("_powerfulGloveBatteryPowerUsed") < 90;
 }
 
+// We use the force while olfacting sometimes, so we'll need to refresh mafia's knowledge of olfaction
+function refreshOlfaction() {
+  examine($effect`On the Trail`);
+}
+
+// if we have olfaction, that's our primary method for ensuring crates
+function shouldSniffCrate() {
+  return crateStrategy() === "Sniff" && !isOlfacted(crate$1) && !isConned(crate$1) || crateStrategy() === "Orb" && (have$R($skill`Gallapagosian Mating Call`) && !isTurtlesexed(crate$1) || have$R($item`latte lovers member's mug`) && !isLatted(crate$1));
+}
+var sniffEquipment = () => $items`latte lovers member's mug, Fourth of May Cosplay Saber`.filter(item => have$R(item));
+function sniffCrateRun() {
+  return tryFindFreeRun(freeRunConstraints({
+    equip: sniffEquipment()
+  })) ?? ltbRun();
+}
+
+// equip latte and saber for lattesniff and saberfriends, if we want to
+// Crank up ML to make sure the crate survives several rounds; we may have some passive damage
+function sniffCrateRequirement() {
+  return new Requirement(["100 Monster Level"], {
+    forceEquip: sniffEquipment(),
+    preventEquip: $items`carnivorous potted plant`
+  });
+}
+
+// Sniff the crate in as many ways as humanly possible
+function sniffCrateMacro(run) {
+  return Macro.if_(crate$1, Macro.trySkill($skill`Transcendent Olfaction`).trySkill($skill`Long Con`).trySkill($skill`Offer Latte to Opponent`).externalIf(!isTurtlesexed(crate$1), Macro.trySkill($skill`Gallapagosian Mating Call`)).trySkill($skill`Use the Force`).trySkill($skill`CLEESH`).step(run.macro)).ifInnateWanderer(Macro.step(run.macro)).abort();
+}
+function shouldSaberCrate() {
+  return crateStrategy() === "Saber" && (get$2("_saberForceMonster") !== crate$1 || get$2("_saberForceMonsterCount") === 0) && get$2("_saberForceUses") < 5;
+}
+function canSaberCrate() {
+  var canSaber = have$R($item`Fourth of May Cosplay Saber`) && get$2("_saberForceUses") < 5;
+  var isSafeToSaber = !gregReady() || get$2("_saberForceMonsterCount") > 0;
+  return canSaber && isSafeToSaber;
+}
+function saberCrateRun() {
+  return tryFindFreeRun(freeRunConstraints({
+    equip: $items`Fourth of May Cosplay Saber`
+  })) ?? ltbRun();
+}
+function saberCrateRequirement() {
+  return new Requirement([], {
+    forceEquip: $items`Fourth of May Cosplay Saber`,
+    preventEquip: $items`Kramco Sausage-o-Matic™`
+  });
+}
+function saberCrateMacro(run) {
+  return Macro.if_(crate$1, Macro.skill($skill`Use the Force`)).if_($monster`sausage goblin`, Macro.kill()).ifInnateWanderer(Macro.step(run.macro)).abort();
+}
+
 /**
  * Saberfriends a crate if we are able to do so.
  */
 function saberCrateIfSafe() {
-  var canSaber = have$R($item`Fourth of May Cosplay Saber`) && get$2("_saberForceUses") < 5;
-  var isSafeToSaber = !gregReady() || get$2("_saberForceMonsterCount") > 0;
-  if (!canSaber || !isSafeToSaber) return;
-  var run = tryFindFreeRun(freeRunConstraints({
-    equip: $items`Fourth of May Cosplay Saber`
-  })) ?? ltbRun();
+  if (!canSaberCrate()) return;
+  var run = saberCrateRun();
   do {
     var _run$constraints$fami, _run$constraints, _run$constraints$prep, _run$constraints2, _run$constraints$equi, _run$constraints3;
     kolmafia.useFamiliar(((_run$constraints$fami = (_run$constraints = run.constraints).familiar) === null || _run$constraints$fami === void 0 ? void 0 : _run$constraints$fami.call(_run$constraints)) ?? freeFightFamiliar($location`Noob Cave`, {
       canChooseMacro: false
     }));
     (_run$constraints$prep = (_run$constraints2 = run.constraints).preparation) === null || _run$constraints$prep === void 0 || _run$constraints$prep.call(_run$constraints2);
-    new Requirement([], {
-      forceEquip: $items`Fourth of May Cosplay Saber`,
-      preventEquip: $items`Kramco Sausage-o-Matic™`
-    }).merge(((_run$constraints$equi = (_run$constraints3 = run.constraints).equipmentRequirements) === null || _run$constraints$equi === void 0 ? void 0 : _run$constraints$equi.call(_run$constraints3)) ?? new Requirement([], {})).maximize();
+    saberCrateRequirement().merge(((_run$constraints$equi = (_run$constraints3 = run.constraints).equipmentRequirements) === null || _run$constraints$equi === void 0 ? void 0 : _run$constraints$equi.call(_run$constraints3)) ?? new Requirement([], {})).maximize();
     setChoice(1387, 2);
-    garboAdventure($location`Noob Cave`, Macro.if_(crate, Macro.skill($skill`Use the Force`)).if_($monster`sausage goblin`, Macro.kill()).ifInnateWanderer(Macro.step(run.macro)).abort());
+    garboAdventure($location`Noob Cave`, saberCrateMacro(run));
   } while (lastAdventureWasWeird());
 }
 
@@ -24628,69 +24687,8 @@ function saberCrateIfSafe() {
  * Equip the miniature crystal ball if the current prediction is good for us.
  */
 function equipOrbIfDesired() {
-  if (have$R($item`miniature crystal ball`) && !(get$2("_saberForceMonster") === crate && get$2("_saberForceMonsterCount") > 0) && crateStrategy() !== "Sniff" && [undefined, crate].includes(ponder().get($location`Noob Cave`))) {
+  if (have$R($item`miniature crystal ball`) && !(get$2("_saberForceMonster") === crate$1 && get$2("_saberForceMonsterCount") > 0) && crateStrategy() !== "Sniff" && [undefined, crate$1].includes(ponder().get($location`Noob Cave`))) {
     kolmafia.equip($slot`familiar`, $item`miniature crystal ball`);
-  }
-}
-
-/**
- * Pre-olfact/saber crates, for extrovermectin/gregarious reasons.
- */
-function initializeCrates() {
-  do {
-    // We use the force while olfacting sometimes, so we'll need to refresh mafia's knowledge of olfaction
-    if (getString("olfactedMonster") !== "crate") {
-      kolmafia.visitUrl(`desc_effect.php?whicheffect=${$effect`On the Trail`.descid}`);
-    }
-    // if we have olfaction, that's our primary method for ensuring crates
-    if (crateStrategy() === "Sniff" && !isOlfacted(crate) && !isConned(crate) || crateStrategy() === "Orb" && (have$R($skill`Gallapagosian Mating Call`) && !isTurtlesexed(crate) || have$R($item`latte lovers member's mug`) && !isLatted(crate))) {
-      var _run$constraints$fami2, _run$constraints4, _run$constraints$prep2, _run$constraints5, _run$constraints$equi2, _run$constraints6;
-      var possibleBanish = ltbRun();
-      var run = tryFindFreeRun(freeRunConstraints({
-        equip: $items`latte lovers member's mug, Fourth of May Cosplay Saber`.filter(item => have$R(item))
-      })) ?? possibleBanish;
-      setChoice(1387, 2); // use the force, in case we decide to use that
-
-      // Sniff the crate in as many ways as humanly possible
-      var sniffrun = Macro.trySkill($skill`Transcendent Olfaction`).trySkill($skill`Long Con`).trySkill($skill`Offer Latte to Opponent`).externalIf(!isTurtlesexed(crate), Macro.trySkill($skill`Gallapagosian Mating Call`)).trySkill($skill`Use the Force`).trySkill($skill`CLEESH`).step(run.macro);
-
-      // equip latte and saber for lattesniff and saberfriends, if we want to
-      // Crank up ML to make sure the crate survives several rounds; we may have some passive damage
-      kolmafia.useFamiliar(((_run$constraints$fami2 = (_run$constraints4 = run.constraints).familiar) === null || _run$constraints$fami2 === void 0 ? void 0 : _run$constraints$fami2.call(_run$constraints4)) ?? freeFightFamiliar($location`Noob Cave`, {
-        canChooseMacro: false
-      }));
-      (_run$constraints$prep2 = (_run$constraints5 = run.constraints).preparation) === null || _run$constraints$prep2 === void 0 || _run$constraints$prep2.call(_run$constraints5);
-      new Requirement(["100 Monster Level"], {
-        forceEquip: $items`latte lovers member's mug, Fourth of May Cosplay Saber`.filter(item => have$R(item)),
-        preventEquip: $items`carnivorous potted plant`
-      }).merge(((_run$constraints$equi2 = (_run$constraints6 = run.constraints).equipmentRequirements) === null || _run$constraints$equi2 === void 0 ? void 0 : _run$constraints$equi2.call(_run$constraints6)) ?? new Requirement([], {})).maximize();
-      garboAdventure($location`Noob Cave`, Macro.if_(crate, sniffrun).ifInnateWanderer(Macro.step(run.macro)).abort());
-      kolmafia.visitUrl(`desc_effect.php?whicheffect=${$effect`On the Trail`.descid}`);
-      if (run === possibleBanish && !have$R($skill`CLEESH`)) {
-        var _run$constraints$fami3, _run$constraints7, _run$constraints$prep3, _run$constraints8, _run$constraints$equi3, _run$constraints9;
-        kolmafia.useFamiliar(((_run$constraints$fami3 = (_run$constraints7 = run.constraints).familiar) === null || _run$constraints$fami3 === void 0 ? void 0 : _run$constraints$fami3.call(_run$constraints7)) ?? freeFightFamiliar($location`The Haunted Kitchen`, {
-          canChooseMacro: false
-        }));
-        (_run$constraints$prep3 = (_run$constraints8 = run.constraints).preparation) === null || _run$constraints$prep3 === void 0 || _run$constraints$prep3.call(_run$constraints8);
-        new Requirement([], {
-          preventEquip: $items`Kramco Sausage-o-Matic™`
-        }).merge(((_run$constraints$equi3 = (_run$constraints9 = run.constraints).equipmentRequirements) === null || _run$constraints$equi3 === void 0 ? void 0 : _run$constraints$equi3.call(_run$constraints9)) ?? new Requirement([], {})).maximize();
-        do {
-          garboAdventure($location`The Haunted Kitchen`, run.macro);
-        } while (lastAdventureWasWeird({
-          extraEncounters: ["Lights Out in the Kitchen"],
-          includeHolidayWanderers: false
-        }));
-      }
-    } else if (crateStrategy() === "Saber" && (get$2("_saberForceMonster") !== crate || get$2("_saberForceMonsterCount") === 0) && get$2("_saberForceUses") < 5) {
-      saberCrateIfSafe();
-    } else break; // we can break the loop if there's nothing to do
-  } while (!["crate", "Using the Force"].includes(get$2("lastEncounter")) && !kolmafia.isBanished(crate)); // loop until we actually hit a crate
-
-  if (kolmafia.isBanished($monster`crate`.phylum)) {
-    throw new Error("Accidentally banished crate phylum! And failed to unbanish.");
-  } else if (kolmafia.isBanished($monster`crate`)) {
-    throw new Error("Accidentally banished crate! And failed to unbanish.");
   }
 }
 function getClub() {
@@ -24710,7 +24708,7 @@ var combatItem = (item, maxPrice) => ({
   price: () => getAcquirePrice(item),
   prepare: () => acquire(1, item, maxPrice ?? MAX_BANISH_PRICE) // put a sanity ceiling of 50k on the banish
 });
-function springKickBanish(adventure) {
+function springKickBanish() {
   var run = tryFindFreeRunOrBanish(freeRunConstraints({
     equip: $items`spring shoes`
   })) ?? ltbRun();
@@ -24720,18 +24718,15 @@ function springKickBanish(adventure) {
     price: () => run.cost(),
     macro: () => Macro.skill($skill`Spring Kick`).step(run.macro),
     prepare: () => {
-      var _run$constraints$fami4, _run$constraints0, _run$constraints$prep4, _run$constraints1, _run$constraints$equi4, _run$constraints10;
-      kolmafia.useFamiliar(((_run$constraints$fami4 = (_run$constraints0 = run.constraints).familiar) === null || _run$constraints$fami4 === void 0 ? void 0 : _run$constraints$fami4.call(_run$constraints0)) ?? freeFightFamiliar(adventure, {
-        canChooseMacro: false,
-        allowAttackFamiliars: false
-      }));
-      (_run$constraints$prep4 = (_run$constraints1 = run.constraints).preparation) === null || _run$constraints$prep4 === void 0 || _run$constraints$prep4.call(_run$constraints1);
-      // To prevent death of both self and monster
-      new Requirement(["100 Monster Level, 100 Muscle"], {
-        preventEquip: $items`carnivorous potted plant, Kramco Sausage-o-Matic™`,
-        forceEquip: [$item`spring shoes`]
-      }).merge(((_run$constraints$equi4 = (_run$constraints10 = run.constraints).equipmentRequirements) === null || _run$constraints$equi4 === void 0 ? void 0 : _run$constraints$equi4.call(_run$constraints10)) ?? new Requirement([], {})).maximize();
-    }
+      var _run$constraints$prep2, _run$constraints4;
+      return (_run$constraints$prep2 = (_run$constraints4 = run.constraints).preparation) === null || _run$constraints$prep2 === void 0 ? void 0 : _run$constraints$prep2.call(_run$constraints4);
+    },
+    // To prevent death of both self and monster
+    requirement: () => new Requirement(["100 Monster Level, 100 Muscle"], {
+      preventEquip: $items`carnivorous potted plant, Kramco Sausage-o-Matic™`,
+      forceEquip: [$item`spring shoes`]
+    }),
+    run
   };
 }
 var longBanishes = [combatItem($item`human musk`), combatItem($item`tryptophan dart`), combatItem($item`Daily Affirmation: Be a Mind Master`), {
@@ -24740,13 +24735,11 @@ var longBanishes = [combatItem($item`human musk`), combatItem($item`tryptophan d
   price: () => get$2("valueOfAdventure"),
   // Batter up takes an adventure, cost is slightly higher than this because of effect cost
   macro: () => Macro.skill($skill`Batter Up!`),
-  prepare: () => {
-    var club = getClub();
-    new Requirement(["100 Monster Level"], {
-      preventEquip: $items`carnivorous potted plant`,
-      forceEquip: [club]
-    }).maximize();
-  }
+  requirement: () => new Requirement(["100 Monster Level"], {
+    preventEquip: $items`carnivorous potted plant`,
+    forceEquip: [getClub()]
+  }),
+  spendsTurn: true
 }, {
   name: "Nanobrawny",
   available: () => true,
@@ -24764,12 +24757,10 @@ var freeBunnyBanish = {
   name: "Mafia Middle Finger Ring",
   available: () => !get$2("_mafiaMiddleFingerRingUsed"),
   macro: () => Macro.skill($skill`Show them your ring`),
-  prepare: () => {
-    new Requirement([], {
-      preventEquip: $items`carnivorous potted plant`,
-      forceEquip: [$item`mafia middle finger ring`]
-    }).maximize();
-  }
+  requirement: () => new Requirement([], {
+    preventEquip: $items`carnivorous potted plant`,
+    forceEquip: [$item`mafia middle finger ring`]
+  })
 };
 var iceHouseBanish = {
   name: "Ice House",
@@ -24788,48 +24779,16 @@ function iceHouseAllowed() {
   _set("garboDisallowIceHouseNotify", true);
   return false;
 }
-function banishBunny() {
-  var banishes = [].concat(longBanishes, [springKickBanish($location`The Dire Warren`)], _toConsumableArray(!have$R($item`miniature crystal ball`) ? shortBanishes : [])).filter(b => b.available());
+function chooseBunnyBanish() {
+  var banishes = [].concat(longBanishes, [springKickBanish()], _toConsumableArray(!have$R($item`miniature crystal ball`) ? shortBanishes : [])).filter(b => b.available());
   var usingIceHouseBanish = getBanishedMonsters().get($item`ice house`) !== $monster`fluffy bunny` && kolmafia.retrievePrice($item`ice house`) < 1000000 && iceHouseAllowed();
-  var banish = usingIceHouseBanish ? iceHouseBanish : getUsingFreeBunnyBanish() ? freeBunnyBanish : maxBy(banishes, banish => {
+  return usingIceHouseBanish ? iceHouseBanish : getUsingFreeBunnyBanish() ? freeBunnyBanish : maxBy(banishes, banish => {
     var _banish$price;
     return ((_banish$price = banish.price) === null || _banish$price === void 0 ? void 0 : _banish$price.call(banish)) ?? 0;
   }, true);
-  do {
-    var _banish$prepare;
-    (_banish$prepare = banish.prepare) === null || _banish$prepare === void 0 || _banish$prepare.call(banish);
-    garboAdventure($location`The Dire Warren`, Macro.if_($monster`fluffy bunny`, banish.macro()).target("fluffy bunny banish"));
-  } while ("fluffy bunny" !== get$2("lastEncounter") && !get$2("banishedMonsters").includes("fluffy bunny"));
 }
-function getBanishedPhyla() {
-  var phylumBanish = new Map();
-  var banishPart = get$2("banishedPhyla").split(":").slice(0, 2);
-  if (banishPart.length === 2) {
-    var _banishPart = _slicedToArray(banishPart, 2),
-      skill = _banishPart[0],
-      phylum = _banishPart[1];
-    // for now, the only phylum banish is Patriotic Screech, a skill
-    phylumBanish.set(kolmafia.toSkill(skill), kolmafia.toPhylum(phylum));
-  }
-  return phylumBanish;
-}
-function initializeDireWarren() {
-  kolmafia.visitUrl("museum.php?action=icehouse");
-  var banishedMonsters = getBanishedMonsters();
-  var banishedPhyla = getBanishedPhyla();
-  if (_toConsumableArray(banishedMonsters.values()).find(m => m === $monster`fluffy bunny`)) {
-    return;
-  }
-  if (_toConsumableArray(banishedPhyla.values()).find(p => p === $monster`fluffy bunny`.phylum)) {
-    return;
-  }
-  banishBunny();
-}
-function initializeExtrovermectinZones() {
-  if (get$2("beGregariousFightsLeft") === 0) {
-    if (hasMonsterReplacers()) initializeCrates();
-    initializeDireWarren();
-  }
+function isBunnyBanished() {
+  return _toConsumableArray(getBanishedMonsters().values()).includes($monster`fluffy bunny`) || _toConsumableArray(getBanishedPhyla().values()).includes($monster`fluffy bunny`.phylum);
 }
 function gregReady() {
   return get$2("beGregariousMonster") === globalOptions.target && get$2("beGregariousFightsLeft") > 0 || get$2("_monsterHabitatsMonster") === globalOptions.target && get$2("_monsterHabitatsFightsLeft") > 0;
@@ -28114,6 +28073,300 @@ function getBestItemStealZone() {
   return targets.length ? maxBy(targets, value) : null;
 }
 
+function stillsuitBonus() {
+  if (!have$s() || globalOptions.ascend && !sober()) return 0;
+  var remainingTurns = Math.max(estimatedGarboTurns(), 0);
+  var currentSweat = get$2("familiarSweat");
+
+  // Worst case scenario this guy is still in the terrarium all day.
+  var projectedSweat = currentSweat + remainingTurns;
+  var projectedAdventures = Math.round(projectedSweat ** 0.4);
+  var nextSweatThreshold = Math.ceil((projectedAdventures + 0.5) ** (5 / 2));
+
+  // If we can't get another adventure today, this is worthless.
+  if (projectedSweat + 2 * remainingTurns < nextSweatThreshold) return 0;
+  var previousSweatThreshold = Math.ceil(Math.max(projectedAdventures - 0.5, 0) ** (5 / 2));
+  return get$2("valueOfAdventure") * 2 / (nextSweatThreshold - previousSweatThreshold);
+}
+
+var famExpValue = new Map([[$familiar`Chest Mimic`, () => $familiar`Chest Mimic`.experience < mimicExperienceNeeded(true) ? MEAT_TARGET_MULTIPLIER() * get$2("valueOfAdventure") / 50 : 0], [$familiar`Pocket Professor`, () => $familiar`Pocket Professor`.experience < 400 && (!get$2("_thesisDelivered") || !globalOptions.ascend) ? 11 * get$2("valueOfAdventure") / 200 : 0], [$familiar`Grey Goose`, () => $familiar`Grey Goose`.experience < 400 && (!get$2("_meatifyMatterUsed") || !globalOptions.ascend) ? experienceChargingValue($familiar`Grey Goose`, "free") : 0]]);
+function freeFightOutfit() {
+  var _MonodentOfTheSea$wav, _options$familiarOpti;
+  var spec = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+  var adventure = arguments.length > 1 ? arguments[1] : undefined;
+  var options = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {};
+  cleaverCheck();
+  var _toAdventure = toAdventure(adventure),
+    location = _toAdventure.location,
+    wanderTarget = _toAdventure.wanderTarget;
+  kolmafia.setLocation(location);
+  var computedSpec = computeOutfitSpec(spec, location);
+  if (wanderTarget && wanderTarget.familiar !== $familiar.none) {
+    computedSpec.familiar = wanderTarget.familiar;
+  }
+  validateGarbageFoldable(computedSpec);
+  var outfit = Outfit.from(computedSpec, new Error(`Failed to construct outfit from spec ${JSON.stringify(spec)}!`));
+  if (wanderTarget) {
+    if (wanderTarget.peridotMonster !== $monster.none) {
+      outfit.equip($item`Peridot of Peril`);
+    }
+    if (wanderTarget.useRefractedGaze) {
+      outfit.equip($item`blood cubic zirconia`);
+    }
+    if (wanderTarget.useFeesh) outfit.equip($item`Monodent of the Sea`);
+  }
+  if (options.everythingLooks) outfit.equip($item`black sunglasses`);
+  if (location.environment === "underwater") outfit.modifier.push("+sea");
+  if (((_MonodentOfTheSea$wav = waveZone()) === null || _MonodentOfTheSea$wav === void 0 ? void 0 : _MonodentOfTheSea$wav.id) === location.id && !have$R($effect`Fishy`)) {
+    outfit.equip($item`Monodent of the Sea`);
+  }
+  var requiredFamiliar = outfit.familiar;
+  var outcomes = options.outcomes ?? (((_options$familiarOpti = options.familiarOptions) === null || _options$familiarOpti === void 0 ? void 0 : _options$familiarOpti.mode) === "run" ? "run" : "win");
+  var winWeight = combatOutcomeWeight(outcomes, ["win"]);
+  outfit.familiar ?? (outfit.familiar = freeFightFamiliar(adventure, computeFamiliarMenuOptions(_objectSpread2(_objectSpread2({}, options.familiarOptions), {}, {
+    outcomes
+  }), options.duplicate ?? false, outfit)));
+  var mode = location === $location`The Deep Machine Tunnels` ? BonusEquipMode.DMT : BonusEquipMode.FREE;
+  if (outfit.familiar !== $familiar`Patriotic Eagle`) {
+    var familiarExpValue = (undelay(famExpValue.get(outfit.familiar)) ?? 0) * winWeight;
+    outfit.modifier.push(familiarExpValue ? `${familiarExpValue} Familiar Experience` : "Familiar Weight");
+  }
+  var bjornChoice = chooseBjorn(mode, outfit.familiar);
+  if (get$2("_vampyreCloakeFormUses") < 10) {
+    outfit.setBonus($item`vampyric cloake`, 500);
+  }
+  outfit.addBonuses(bonusGear(mode, {
+    outcomes
+  }));
+  applyCheeseBonus(outfit, mode);
+  outfit.setBonus($item`tiny stillsuit`, stillsuitBonus());
+  if (mode !== BonusEquipMode.DMT) {
+    if (requiredFamiliar && options.combatCount !== undefined && !outfit.haveEquipped($item`toy Cupid bow`) && shouldAvoidTemporaryCupidBowSwap(requiredFamiliar, options.combatCount)) {
+      outfit.avoid.push($item`toy Cupid bow`);
+    } else {
+      outfit.addBonuses(toyCupidBow(outfit, adventure));
+    }
+  }
+  if (location === getLocation() && turnsLeftOnQuest(false) === 1 && haveBooze()) {
+    outfit.addBonus($item`Guzzlr pants`, (expectedReward(true) - expectedReward(false)) * winWeight);
+  }
+  var bjornalike = $items`Crown of Thrones, Buddy Bjorn`.find(item => outfit.canEquip(item));
+  if (bjornalike) {
+    outfit.setBonus(bjornalike, bjornChoice.value * winWeight);
+    var other = $items`Buddy Bjorn, Crown of Thrones`.filter(i => i !== bjornalike)[0];
+    outfit.avoid.push(other);
+    switch (bjornalike) {
+      case $item`Buddy Bjorn`:
+        outfit.bjornify(bjornChoice.familiar);
+        break;
+      case $item`Crown of Thrones`:
+        outfit.enthrone(bjornChoice.familiar);
+        break;
+    }
+  }
+  outfit.setModes({
+    snowsuit: "nose",
+    parka: "dilophosaur"
+  });
+  return outfit;
+}
+function computeOutfitSpec(spec, location) {
+  return _objectSpread2(_objectSpread2({}, spec), {}, {
+    equip: [].concat(_toConsumableArray(spec.equip ?? []), _toConsumableArray(wanderer().getEquipment(location)))
+  });
+}
+function computeFamiliarMenuOptions() {
+  var options = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+  var duplicate = arguments.length > 1 ? arguments[1] : undefined;
+  var outfit = arguments.length > 2 ? arguments[2] : undefined;
+  return _objectSpread2(_objectSpread2({}, options), {}, {
+    allowAttackFamiliars: options.allowAttackFamiliars ?? !(duplicate && have$K() && duplicateUsesRemaining() > 0),
+    equipmentForced: options.equipmentForced || !outfit.canEquip($item`toy Cupid bow`)
+  });
+}
+
+var crate = $monster`crate`;
+var olfactionRefreshed = false;
+var crateEncountered = false;
+var iceHouseRefreshed = false;
+var bunnyEncountered = false;
+var bunnyBanish = null;
+function screechRun() {
+  return tryFindFreeRunOrBanish(_objectSpread2(_objectSpread2({}, freeRunConstraints({
+    familiar: $familiar`Patriotic Eagle`
+  })), {}, {
+    noFamiliar: () => true
+  })) ?? ltbRun();
+}
+function runSpec(requirement, run) {
+  var _run$constraints$equi, _run$constraints, _run$constraints$fami, _run$constraints2;
+  var runRequirement = run === null || run === void 0 || (_run$constraints$equi = (_run$constraints = run.constraints).equipmentRequirements) === null || _run$constraints$equi === void 0 ? void 0 : _run$constraints$equi.call(_run$constraints);
+  var spec = toSpec(runRequirement ? requirement.merge(runRequirement) : requirement);
+  var familiar = run === null || run === void 0 || (_run$constraints$fami = (_run$constraints2 = run.constraints).familiar) === null || _run$constraints$fami === void 0 ? void 0 : _run$constraints$fami.call(_run$constraints2);
+  if (familiar) spec.familiar = familiar;
+  return spec;
+}
+function crateOutfit(requirement, run, location, familiar) {
+  var spec = runSpec(requirement, run);
+  if (familiar) spec.familiar = familiar;
+  return freeFightOutfit(spec, location, {
+    familiarOptions: {
+      canChooseMacro: false
+    }
+  });
+}
+function initializingCrates() {
+  return get$2("beGregariousFightsLeft") === 0 && hasMonsterReplacers();
+}
+function markCrateEncounter() {
+  if (["crate", "Using the Force"].includes(get$2("lastEncounter"))) {
+    crateEncountered = true;
+  }
+}
+function getBunnyBanish() {
+  bunnyBanish ?? (bunnyBanish = chooseBunnyBanish());
+  return bunnyBanish;
+}
+var ExtrovermectinSetup = {
+  name: "Extrovermectin Setup",
+  ready: () => doingGregFight() && sober(),
+  tasks: [{
+    name: "Refresh Olfaction",
+    ready: initializingCrates,
+    completed: () => olfactionRefreshed || get$2("olfactedMonster") === crate,
+    do: () => {
+      refreshOlfaction();
+      olfactionRefreshed = true;
+    },
+    spendsTurn: false
+  }, {
+    name: "Sniff Crate",
+    ready: () => initializingCrates() && shouldSniffCrate(),
+    completed: () => crateEncountered || kolmafia.isBanished(crate),
+    prepare: () => {
+      var _sniffCrateRun$constr, _sniffCrateRun$constr2;
+      return (_sniffCrateRun$constr = (_sniffCrateRun$constr2 = sniffCrateRun().constraints).preparation) === null || _sniffCrateRun$constr === void 0 ? void 0 : _sniffCrateRun$constr.call(_sniffCrateRun$constr2);
+    },
+    adventure: $location`Noob Cave`,
+    choices: {
+      1387: 2
+    },
+    outfit: () => crateOutfit(sniffCrateRequirement(), sniffCrateRun(), $location`Noob Cave`),
+    combat: new GarboStrategy(() => new Macro(), () => sniffCrateMacro(sniffCrateRun())),
+    post: () => {
+      refreshOlfaction();
+      markCrateEncounter();
+    },
+    spendsTurn: false,
+    limit: {
+      tries: 5
+    }
+  }, {
+    name: "Saber Crate",
+    ready: () => initializingCrates() && shouldSaberCrate() && canSaberCrate(),
+    completed: () => crateEncountered || kolmafia.isBanished(crate),
+    prepare: () => {
+      var _saberCrateRun$constr, _saberCrateRun$constr2;
+      return (_saberCrateRun$constr = (_saberCrateRun$constr2 = saberCrateRun().constraints).preparation) === null || _saberCrateRun$constr === void 0 ? void 0 : _saberCrateRun$constr.call(_saberCrateRun$constr2);
+    },
+    adventure: $location`Noob Cave`,
+    choices: {
+      1387: 2
+    },
+    outfit: () => crateOutfit(saberCrateRequirement(), saberCrateRun(), $location`Noob Cave`),
+    combat: new GarboStrategy(() => new Macro(), () => saberCrateMacro(saberCrateRun())),
+    post: markCrateEncounter,
+    spendsTurn: false,
+    limit: {
+      tries: 5
+    }
+  }, {
+    name: "Unbanish Construct",
+    ready: () => have$R($familiar`Patriotic Eagle`) && get$2("screechCombats") === 0 && kolmafia.canAdventure($location`The Smut Orc Logging Camp`),
+    completed: () => getBanishedPhyla().get($skill`%fn, Release the Patriotic Screech!`) !== crate.phylum,
+    prepare: () => {
+      var _screechRun$constrain, _screechRun$constrain2;
+      return (_screechRun$constrain = (_screechRun$constrain2 = screechRun().constraints).preparation) === null || _screechRun$constrain === void 0 ? void 0 : _screechRun$constrain.call(_screechRun$constrain2);
+    },
+    adventure: $location`The Smut Orc Logging Camp`,
+    choices: {
+      1345: 1
+    },
+    outfit: () => crateOutfit(new Requirement([], {
+      preventEquip: $items`Kramco Sausage-o-Matic™`
+    }), screechRun(), $location`The Smut Orc Logging Camp`, $familiar`Patriotic Eagle`),
+    combat: new GarboStrategy(() => Macro.if_($phylum`orc`, Macro.skill($skill`%fn, Release the Patriotic Screech!`)).step(screechRun().macro).abortWithMsg("Failed to free run Smut Orc Logging Camp")),
+    spendsTurn: false,
+    limit: {
+      skip: 3
+    }
+  }, {
+    name: "Unbanish Crate",
+    ready: () => initializingCrates() && !have$R($skill`CLEESH`),
+    completed: () => !_toConsumableArray(getBanishedMonsters().values()).includes(crate),
+    prepare: () => {
+      var _ltbRun$constraints$p, _ltbRun$constraints;
+      return (_ltbRun$constraints$p = (_ltbRun$constraints = ltbRun().constraints).preparation) === null || _ltbRun$constraints$p === void 0 ? void 0 : _ltbRun$constraints$p.call(_ltbRun$constraints);
+    },
+    adventure: $location`The Haunted Kitchen`,
+    outfit: () => crateOutfit(new Requirement([], {
+      preventEquip: $items`Kramco Sausage-o-Matic™`
+    }), ltbRun(), $location`The Haunted Kitchen`),
+    combat: new GarboStrategy(() => Macro.step(ltbRun().macro)),
+    spendsTurn: false,
+    limit: {
+      skip: 3
+    }
+  }, {
+    name: "Crate Not Banished",
+    ready: initializingCrates,
+    completed: () => !kolmafia.isBanished(crate.phylum) && !kolmafia.isBanished(crate),
+    do: () => {
+      if (kolmafia.isBanished(crate.phylum)) {
+        throw new Error("Accidentally banished crate phylum! And failed to unbanish.");
+      }
+      throw new Error("Accidentally banished crate! And failed to unbanish.");
+    },
+    spendsTurn: false
+  }, {
+    name: "Refresh Ice House",
+    ready: () => get$2("beGregariousFightsLeft") === 0,
+    completed: () => iceHouseRefreshed,
+    do: () => {
+      kolmafia.visitUrl("museum.php?action=icehouse");
+      iceHouseRefreshed = true;
+    },
+    spendsTurn: false
+  }, {
+    name: "Banish Fluffy Bunny",
+    ready: () => get$2("beGregariousFightsLeft") === 0,
+    completed: () => bunnyEncountered || isBunnyBanished(),
+    prepare: () => {
+      var _getBunnyBanish$prepa, _getBunnyBanish;
+      return (_getBunnyBanish$prepa = (_getBunnyBanish = getBunnyBanish()).prepare) === null || _getBunnyBanish$prepa === void 0 ? void 0 : _getBunnyBanish$prepa.call(_getBunnyBanish);
+    },
+    adventure: $location`The Dire Warren`,
+    outfit: () => {
+      var _banish$requirement;
+      var banish = getBunnyBanish();
+      return freeFightOutfit(runSpec(((_banish$requirement = banish.requirement) === null || _banish$requirement === void 0 ? void 0 : _banish$requirement.call(banish)) ?? new Requirement([], {}), banish.run), $location`The Dire Warren`, {
+        familiarOptions: {
+          canChooseMacro: false,
+          allowAttackFamiliars: false
+        }
+      });
+    },
+    combat: new GarboStrategy(() => Macro.if_($monster`fluffy bunny`, getBunnyBanish().macro()).target("fluffy bunny banish")),
+    post: () => {
+      if (get$2("lastEncounter") === "fluffy bunny") bunnyEncountered = true;
+    },
+    spendsTurn: () => getBunnyBanish().spendsTurn ?? false,
+    limit: {
+      tries: 5
+    }
+  }]
+};
+
 var sessions = new Map();
 /**
  * Start a new session, deleting any old session
@@ -28819,118 +29072,6 @@ function runGarboFreeFightQuests(quests) {
 }
 function runGarboFarmQuests(quests) {
   runQuests(quests, FarmTurnEngine);
-}
-
-function stillsuitBonus() {
-  if (!have$s() || globalOptions.ascend && !sober()) return 0;
-  var remainingTurns = Math.max(estimatedGarboTurns(), 0);
-  var currentSweat = get$2("familiarSweat");
-
-  // Worst case scenario this guy is still in the terrarium all day.
-  var projectedSweat = currentSweat + remainingTurns;
-  var projectedAdventures = Math.round(projectedSweat ** 0.4);
-  var nextSweatThreshold = Math.ceil((projectedAdventures + 0.5) ** (5 / 2));
-
-  // If we can't get another adventure today, this is worthless.
-  if (projectedSweat + 2 * remainingTurns < nextSweatThreshold) return 0;
-  var previousSweatThreshold = Math.ceil(Math.max(projectedAdventures - 0.5, 0) ** (5 / 2));
-  return get$2("valueOfAdventure") * 2 / (nextSweatThreshold - previousSweatThreshold);
-}
-
-var famExpValue = new Map([[$familiar`Chest Mimic`, () => $familiar`Chest Mimic`.experience < mimicExperienceNeeded(true) ? MEAT_TARGET_MULTIPLIER() * get$2("valueOfAdventure") / 50 : 0], [$familiar`Pocket Professor`, () => $familiar`Pocket Professor`.experience < 400 && (!get$2("_thesisDelivered") || !globalOptions.ascend) ? 11 * get$2("valueOfAdventure") / 200 : 0], [$familiar`Grey Goose`, () => $familiar`Grey Goose`.experience < 400 && (!get$2("_meatifyMatterUsed") || !globalOptions.ascend) ? experienceChargingValue($familiar`Grey Goose`, "free") : 0]]);
-function freeFightOutfit() {
-  var _MonodentOfTheSea$wav, _options$familiarOpti;
-  var spec = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
-  var adventure = arguments.length > 1 ? arguments[1] : undefined;
-  var options = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {};
-  cleaverCheck();
-  var _toAdventure = toAdventure(adventure),
-    location = _toAdventure.location,
-    wanderTarget = _toAdventure.wanderTarget;
-  kolmafia.setLocation(location);
-  var computedSpec = computeOutfitSpec(spec, location);
-  if (wanderTarget && wanderTarget.familiar !== $familiar.none) {
-    computedSpec.familiar = wanderTarget.familiar;
-  }
-  validateGarbageFoldable(computedSpec);
-  var outfit = Outfit.from(computedSpec, new Error(`Failed to construct outfit from spec ${JSON.stringify(spec)}!`));
-  if (wanderTarget) {
-    if (wanderTarget.peridotMonster !== $monster.none) {
-      outfit.equip($item`Peridot of Peril`);
-    }
-    if (wanderTarget.useRefractedGaze) {
-      outfit.equip($item`blood cubic zirconia`);
-    }
-    if (wanderTarget.useFeesh) outfit.equip($item`Monodent of the Sea`);
-  }
-  if (options.everythingLooks) outfit.equip($item`black sunglasses`);
-  if (location.environment === "underwater") outfit.modifier.push("+sea");
-  if (((_MonodentOfTheSea$wav = waveZone()) === null || _MonodentOfTheSea$wav === void 0 ? void 0 : _MonodentOfTheSea$wav.id) === location.id && !have$R($effect`Fishy`)) {
-    outfit.equip($item`Monodent of the Sea`);
-  }
-  var requiredFamiliar = outfit.familiar;
-  var outcomes = options.outcomes ?? (((_options$familiarOpti = options.familiarOptions) === null || _options$familiarOpti === void 0 ? void 0 : _options$familiarOpti.mode) === "run" ? "run" : "win");
-  var winWeight = combatOutcomeWeight(outcomes, ["win"]);
-  outfit.familiar ?? (outfit.familiar = freeFightFamiliar(adventure, computeFamiliarMenuOptions(_objectSpread2(_objectSpread2({}, options.familiarOptions), {}, {
-    outcomes
-  }), options.duplicate ?? false, outfit)));
-  var mode = location === $location`The Deep Machine Tunnels` ? BonusEquipMode.DMT : BonusEquipMode.FREE;
-  if (outfit.familiar !== $familiar`Patriotic Eagle`) {
-    var familiarExpValue = (undelay(famExpValue.get(outfit.familiar)) ?? 0) * winWeight;
-    outfit.modifier.push(familiarExpValue ? `${familiarExpValue} Familiar Experience` : "Familiar Weight");
-  }
-  var bjornChoice = chooseBjorn(mode, outfit.familiar);
-  if (get$2("_vampyreCloakeFormUses") < 10) {
-    outfit.setBonus($item`vampyric cloake`, 500);
-  }
-  outfit.addBonuses(bonusGear(mode, {
-    outcomes
-  }));
-  applyCheeseBonus(outfit, mode);
-  outfit.setBonus($item`tiny stillsuit`, stillsuitBonus());
-  if (mode !== BonusEquipMode.DMT) {
-    if (requiredFamiliar && options.combatCount !== undefined && !outfit.haveEquipped($item`toy Cupid bow`) && shouldAvoidTemporaryCupidBowSwap(requiredFamiliar, options.combatCount)) {
-      outfit.avoid.push($item`toy Cupid bow`);
-    } else {
-      outfit.addBonuses(toyCupidBow(outfit, adventure));
-    }
-  }
-  if (location === getLocation() && turnsLeftOnQuest(false) === 1 && haveBooze()) {
-    outfit.addBonus($item`Guzzlr pants`, (expectedReward(true) - expectedReward(false)) * winWeight);
-  }
-  var bjornalike = $items`Crown of Thrones, Buddy Bjorn`.find(item => outfit.canEquip(item));
-  if (bjornalike) {
-    outfit.setBonus(bjornalike, bjornChoice.value * winWeight);
-    var other = $items`Buddy Bjorn, Crown of Thrones`.filter(i => i !== bjornalike)[0];
-    outfit.avoid.push(other);
-    switch (bjornalike) {
-      case $item`Buddy Bjorn`:
-        outfit.bjornify(bjornChoice.familiar);
-        break;
-      case $item`Crown of Thrones`:
-        outfit.enthrone(bjornChoice.familiar);
-        break;
-    }
-  }
-  outfit.setModes({
-    snowsuit: "nose",
-    parka: "dilophosaur"
-  });
-  return outfit;
-}
-function computeOutfitSpec(spec, location) {
-  return _objectSpread2(_objectSpread2({}, spec), {}, {
-    equip: [].concat(_toConsumableArray(spec.equip ?? []), _toConsumableArray(wanderer().getEquipment(location)))
-  });
-}
-function computeFamiliarMenuOptions() {
-  var options = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
-  var duplicate = arguments.length > 1 ? arguments[1] : undefined;
-  var outfit = arguments.length > 2 ? arguments[2] : undefined;
-  return _objectSpread2(_objectSpread2({}, options), {}, {
-    allowAttackFamiliars: options.allowAttackFamiliars ?? !(duplicate && have$K() && duplicateUsesRemaining() > 0),
-    equipmentForced: options.equipmentForced || !outfit.canEquip($item`toy Cupid bow`)
-  });
 }
 
 function queryEggNetIncomplete() {
@@ -31667,9 +31808,7 @@ function meatTargetSetup() {
   if (!get$2("_enamorangs") && !kolmafia.itemAmount($item`LOV Enamorang`) && expectedTargetProfit() > 20000) {
     kolmafia.retrieveItem($item`LOV Enamorang`);
   }
-  if (doingGregFight()) {
-    initializeExtrovermectinZones();
-  }
+  runGarboQuests([ExtrovermectinSetup]);
 }
 function familiarSpec(underwater, fight) {
   if (have$l() && $familiar`Chest Mimic`.experience >= 50 && get$2("_mimicEggsObtained") < 11 &&
