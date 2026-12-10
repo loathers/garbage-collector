@@ -20567,7 +20567,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"5c421151f9be06a76ebea539f2120e39496fa560"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"5f80ccfa345f2a30031a7f68545b4a8c63dc7cae"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
@@ -27164,7 +27164,10 @@ function meatTargetOutfit(spec, adventureArgument) {
       outfit.equip($item`legendary seal-clubbing club`);
     }
     if (!have$R($effect`Everything Looks Purple`) && (location === null || location === void 0 ? void 0 : location.environment) !== Environment.Underwater && !shouldRedigitize()) {
-      outfit.equip($item`Roman Candelabra`);
+      // Blowing the purple candle grants Everything Looks Purple
+      if (outfit.equip($item`Roman Candelabra`)) {
+        outfit.equip($item`black sunglasses`);
+      }
     }
   }
   applyCheeseBonus(outfit, targetingMeat() ? BonusEquipMode.MEAT_TARGET : BonusEquipMode.FREE);
@@ -27178,6 +27181,11 @@ function meatTargetOutfit(spec, adventureArgument) {
     equipmentForced: familiarNeedsToBreathe || !outfit.canEquip($item`toy Cupid bow`)
   }));
   if (isCopyTarget) outfit.afterDress(() => tuneSnapper("target"));
+
+  // Opening a big red present grants Everything Looks Red
+  if (outfit.familiar === $familiar`Crimbo Shrub` && canOpenRedPresent()) {
+    outfit.equip($item`black sunglasses`);
+  }
   var bjornChoice = chooseBjorn(targetingMeat() ? BonusEquipMode.MEAT_TARGET : BonusEquipMode.FREE, outfit.familiar);
   var underwater = (location === null || location === void 0 ? void 0 : location.environment) === "underwater";
   if (underwater) {
@@ -28180,6 +28188,11 @@ function freeFightOutfit() {
   outfit.familiar ?? (outfit.familiar = freeFightFamiliar(adventure, computeFamiliarMenuOptions(_objectSpread2(_objectSpread2({}, options.familiarOptions), {}, {
     outcomes
   }), options.duplicate ?? false, outfit)));
+
+  // Opening a big red present grants Everything Looks Red
+  if (outfit.familiar === $familiar`Crimbo Shrub` && canOpenRedPresent()) {
+    outfit.equip($item`black sunglasses`);
+  }
   var mode = location === $location`The Deep Machine Tunnels` ? BonusEquipMode.DMT : BonusEquipMode.FREE;
   if (outfit.familiar !== $familiar`Patriotic Eagle`) {
     var familiarExpValue = (undelay(famExpValue.get(outfit.familiar)) ?? 0) * winWeight;
@@ -34293,6 +34306,11 @@ function computeBarfOutfit(spec) {
   }
   if (getKramcoWandererChance() > 0.05) {
     outfit.equip($item`Kramco Sausage-o-Matic™`);
+  }
+
+  // Opening a big red present grants Everything Looks Red
+  if (spec.familiar === $familiar`Crimbo Shrub` && canOpenRedPresent()) {
+    outfit.equip($item`black sunglasses`);
   }
   if (!sim) {
     outfit.setBonus($item`tiny stillsuit`, stillsuitBonus());
