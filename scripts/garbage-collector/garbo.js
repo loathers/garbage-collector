@@ -20532,7 +20532,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"a49f33b9cbf4abb9a92d80588458738d9e1d9bc6"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"03ada95394d9c4b6a999ed628b5a2701c6ac6a62"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
@@ -27681,7 +27681,16 @@ var Macro = /*#__PURE__*/function (_StrictMacro) {
   }, {
     key: "duplicate",
     value: function duplicate() {
-      return this.externalIf(kolmafia.haveEquipped($item`pro skateboard`) && !get$2("_epicMcTwistUsed"), Macro.trySkill($skill`Do an epic McTwist!`)).externalIf(have$K() && duplicateUsesRemaining() > 0, Macro.trySkill($skill`Duplicate`));
+      var twist = kolmafia.haveEquipped($item`pro skateboard`) && !get$2("_epicMcTwistUsed");
+      var duplicate = have$K() && duplicateUsesRemaining() > 0;
+      if (!twist && !duplicate) return this;
+
+      // Set up a multi-round stun to protect setup rounds:
+      // Shadow Noodles does this for all classes;
+      // Entangling Noodles only does if Pastamancer
+      var stun = kolmafia.myClass() === $class`Pastamancer` && have$R($skill`Entangling Noodles`) ? $skill`Entangling Noodles` : $skill`Shadow Noodles`;
+      var sufficientMP = kolmafia.myMp() >= kolmafia.mpCost(stun) + (duplicate ? kolmafia.mpCost($skill`Duplicate`) : 0);
+      return this.externalIf(have$R(stun) && sufficientMP, Macro.trySkill(stun)).externalIf(twist, Macro.trySkill($skill`Do an epic McTwist!`)).externalIf(duplicate, Macro.trySkill($skill`Duplicate`));
     }
   }, {
     key: "refractedGaze",
