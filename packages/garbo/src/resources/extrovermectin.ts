@@ -3,21 +3,15 @@ import {
   cliExecute,
   equip,
   haveEffect,
-  isBanished,
   Item,
   itemType,
   mallPrice,
   Monster,
   myFury,
-  Phylum,
   retrieveItem,
   retrievePrice,
-  Skill,
-  toPhylum,
-  toSkill,
   useFamiliar,
   useSkill,
-  visitUrl,
   weaponHands,
 } from "kolmafia";
 import {
@@ -28,15 +22,16 @@ import {
   $monster,
   $skill,
   $slot,
+  ActionSource,
   clamp,
   CrystalBall,
+  examine,
   get,
   getAcquirePrice,
   getBanishedMonsters,
   have,
   Latte,
   maxBy,
-  property,
   Requirement,
   set,
   tryFindFreeRun,
@@ -54,7 +49,7 @@ import {
 import { garboAdventure, Macro } from "../combat";
 import { acquire } from "../acquire";
 import { globalOptions } from "../config";
-import { AdventureArgument } from "../garboWanderer";
+import { getBanishedPhyla } from "./banish";
 
 const crate = $monster`crate`;
 
@@ -185,25 +180,111 @@ export function crateStrategy(): "Sniff" | "Saber" | "Orb" | null {
   return null;
 }
 
-function hasMonsterReplacers(): boolean {
+export function hasMonsterReplacers(): boolean {
   return (
     (have($skill`Meteor Lore`) && get("_macrometeoriteUses") < 10) ||
     (have($item`Powerful Glove`) && get("_powerfulGloveBatteryPowerUsed") < 90)
   );
 }
 
+// We use the force while olfacting sometimes, so we'll need to refresh mafia's knowledge of olfaction
+export function refreshOlfaction(): void {
+  examine($effect`On the Trail`);
+}
+
+// if we have olfaction, that's our primary method for ensuring crates
+export function shouldSniffCrate(): boolean {
+  return (
+    (crateStrategy() === "Sniff" && !isOlfacted(crate) && !isConned(crate)) ||
+    (crateStrategy() === "Orb" &&
+      ((have($skill`Gallapagosian Mating Call`) && !isTurtlesexed(crate)) ||
+        (have($item`latte lovers member's mug`) && !isLatted(crate))))
+  );
+}
+
+const sniffEquipment = () =>
+  $items`latte lovers member's mug, Fourth of May Cosplay Saber`.filter(
+    (item) => have(item),
+  );
+
+export function sniffCrateRun(): ActionSource {
+  return (
+    tryFindFreeRun(freeRunConstraints({ equip: sniffEquipment() })) ?? ltbRun()
+  );
+}
+
+// equip latte and saber for lattesniff and saberfriends, if we want to
+// Crank up ML to make sure the crate survives several rounds; we may have some passive damage
+export function sniffCrateRequirement(): Requirement {
+  return new Requirement(["100 Monster Level"], {
+    forceEquip: sniffEquipment(),
+    preventEquip: $items`carnivorous potted plant`,
+  });
+}
+
+// Sniff the crate in as many ways as humanly possible
+export function sniffCrateMacro(run: ActionSource): Macro {
+  return Macro.if_(
+    crate,
+    Macro.trySkill($skill`Transcendent Olfaction`)
+      .trySkill($skill`Long Con`)
+      .trySkill($skill`Offer Latte to Opponent`)
+      .externalIf(
+        !isTurtlesexed(crate),
+        Macro.trySkill($skill`Gallapagosian Mating Call`),
+      )
+      .trySkill($skill`Use the Force`)
+      .trySkill($skill`CLEESH`)
+      .step(run.macro),
+  )
+    .ifInnateWanderer(Macro.step(run.macro))
+    .abort();
+}
+
+export function shouldSaberCrate(): boolean {
+  return (
+    crateStrategy() === "Saber" &&
+    (get("_saberForceMonster") !== crate ||
+      get("_saberForceMonsterCount") === 0) &&
+    get("_saberForceUses") < 5
+  );
+}
+
+export function canSaberCrate(): boolean {
+  const canSaber =
+    have($item`Fourth of May Cosplay Saber`) && get("_saberForceUses") < 5;
+  const isSafeToSaber = !gregReady() || get("_saberForceMonsterCount") > 0;
+  return canSaber && isSafeToSaber;
+}
+
+export function saberCrateRun(): ActionSource {
+  return (
+    tryFindFreeRun(
+      freeRunConstraints({ equip: $items`Fourth of May Cosplay Saber` }),
+    ) ?? ltbRun()
+  );
+}
+
+export function saberCrateRequirement(): Requirement {
+  return new Requirement([], {
+    forceEquip: $items`Fourth of May Cosplay Saber`,
+    preventEquip: $items`Kramco Sausage-o-Matic™`,
+  });
+}
+
+export function saberCrateMacro(run: ActionSource): Macro {
+  return Macro.if_(crate, Macro.skill($skill`Use the Force`))
+    .if_($monster`sausage goblin`, Macro.kill())
+    .ifInnateWanderer(Macro.step(run.macro))
+    .abort();
+}
+
 /**
  * Saberfriends a crate if we are able to do so.
  */
 export function saberCrateIfSafe(): void {
-  const canSaber =
-    have($item`Fourth of May Cosplay Saber`) && get("_saberForceUses") < 5;
-  const isSafeToSaber = !gregReady() || get("_saberForceMonsterCount") > 0;
-  if (!canSaber || !isSafeToSaber) return;
-  const run =
-    tryFindFreeRun(
-      freeRunConstraints({ equip: $items`Fourth of May Cosplay Saber` }),
-    ) ?? ltbRun();
+  if (!canSaberCrate()) return;
+  const run = saberCrateRun();
 
   do {
     useFamiliar(
@@ -211,22 +292,13 @@ export function saberCrateIfSafe(): void {
         freeFightFamiliar($location`Noob Cave`, { canChooseMacro: false }),
     );
     run.constraints.preparation?.();
-    new Requirement([], {
-      forceEquip: $items`Fourth of May Cosplay Saber`,
-      preventEquip: $items`Kramco Sausage-o-Matic™`,
-    })
+    saberCrateRequirement()
       .merge(
         run.constraints.equipmentRequirements?.() ?? new Requirement([], {}),
       )
       .maximize();
     setChoice(1387, 2);
-    garboAdventure(
-      $location`Noob Cave`,
-      Macro.if_(crate, Macro.skill($skill`Use the Force`))
-        .if_($monster`sausage goblin`, Macro.kill())
-        .ifInnateWanderer(Macro.step(run.macro))
-        .abort(),
-    );
+    garboAdventure($location`Noob Cave`, saberCrateMacro(run));
   } while (lastAdventureWasWeird());
 }
 
@@ -243,120 +315,6 @@ export function equipOrbIfDesired(): void {
     [undefined, crate].includes(CrystalBall.ponder().get($location`Noob Cave`))
   ) {
     equip($slot`familiar`, $item`miniature crystal ball`);
-  }
-}
-
-/**
- * Pre-olfact/saber crates, for extrovermectin/gregarious reasons.
- */
-function initializeCrates(): void {
-  do {
-    // We use the force while olfacting sometimes, so we'll need to refresh mafia's knowledge of olfaction
-    if (property.getString("olfactedMonster") !== "crate") {
-      visitUrl(`desc_effect.php?whicheffect=${$effect`On the Trail`.descid}`);
-    }
-    // if we have olfaction, that's our primary method for ensuring crates
-    if (
-      (crateStrategy() === "Sniff" && !isOlfacted(crate) && !isConned(crate)) ||
-      (crateStrategy() === "Orb" &&
-        ((have($skill`Gallapagosian Mating Call`) && !isTurtlesexed(crate)) ||
-          (have($item`latte lovers member's mug`) && !isLatted(crate))))
-    ) {
-      const possibleBanish = ltbRun();
-      const run =
-        tryFindFreeRun(
-          freeRunConstraints({
-            equip:
-              $items`latte lovers member's mug, Fourth of May Cosplay Saber`.filter(
-                (item) => have(item),
-              ),
-          }),
-        ) ?? possibleBanish;
-
-      setChoice(1387, 2); // use the force, in case we decide to use that
-
-      // Sniff the crate in as many ways as humanly possible
-      const sniffrun = Macro.trySkill($skill`Transcendent Olfaction`)
-        .trySkill($skill`Long Con`)
-        .trySkill($skill`Offer Latte to Opponent`)
-        .externalIf(
-          !isTurtlesexed(crate),
-          Macro.trySkill($skill`Gallapagosian Mating Call`),
-        )
-        .trySkill($skill`Use the Force`)
-        .trySkill($skill`CLEESH`)
-        .step(run.macro);
-
-      // equip latte and saber for lattesniff and saberfriends, if we want to
-      // Crank up ML to make sure the crate survives several rounds; we may have some passive damage
-      useFamiliar(
-        run.constraints.familiar?.() ??
-          freeFightFamiliar($location`Noob Cave`, { canChooseMacro: false }),
-      );
-      run.constraints.preparation?.();
-      new Requirement(["100 Monster Level"], {
-        forceEquip:
-          $items`latte lovers member's mug, Fourth of May Cosplay Saber`.filter(
-            (item) => have(item),
-          ),
-        preventEquip: $items`carnivorous potted plant`,
-      })
-        .merge(
-          run.constraints.equipmentRequirements?.() ?? new Requirement([], {}),
-        )
-        .maximize();
-      garboAdventure(
-        $location`Noob Cave`,
-        Macro.if_(crate, sniffrun)
-          .ifInnateWanderer(Macro.step(run.macro))
-          .abort(),
-      );
-      visitUrl(`desc_effect.php?whicheffect=${$effect`On the Trail`.descid}`);
-
-      if (run === possibleBanish && !have($skill`CLEESH`)) {
-        useFamiliar(
-          run.constraints.familiar?.() ??
-            freeFightFamiliar($location`The Haunted Kitchen`, {
-              canChooseMacro: false,
-            }),
-        );
-        run.constraints.preparation?.();
-        new Requirement([], {
-          preventEquip: $items`Kramco Sausage-o-Matic™`,
-        })
-          .merge(
-            run.constraints.equipmentRequirements?.() ??
-              new Requirement([], {}),
-          )
-          .maximize();
-        do {
-          garboAdventure($location`The Haunted Kitchen`, run.macro);
-        } while (
-          lastAdventureWasWeird({
-            extraEncounters: ["Lights Out in the Kitchen"],
-            includeHolidayWanderers: false,
-          })
-        );
-      }
-    } else if (
-      crateStrategy() === "Saber" &&
-      (get("_saberForceMonster") !== crate ||
-        get("_saberForceMonsterCount") === 0) &&
-      get("_saberForceUses") < 5
-    ) {
-      saberCrateIfSafe();
-    } else break; // we can break the loop if there's nothing to do
-  } while (
-    !["crate", "Using the Force"].includes(get("lastEncounter")) &&
-    !isBanished(crate)
-  ); // loop until we actually hit a crate
-
-  if (isBanished($monster`crate`.phylum)) {
-    throw new Error(
-      "Accidentally banished crate phylum! And failed to unbanish.",
-    );
-  } else if (isBanished($monster`crate`)) {
-    throw new Error("Accidentally banished crate! And failed to unbanish.");
   }
 }
 
@@ -379,12 +337,15 @@ function getClub() {
 
 const MAX_BANISH_PRICE = 100000; // price of nanobrawny
 
-type Banish = {
+export type Banish = {
   name: string;
   macro: () => Macro;
   available: () => boolean;
   price?: () => number;
   prepare?: () => void;
+  requirement?: () => Requirement;
+  run?: ActionSource;
+  spendsTurn?: boolean;
 };
 
 const combatItem = (item: Item, maxPrice?: number): Banish => ({
@@ -395,7 +356,7 @@ const combatItem = (item: Item, maxPrice?: number): Banish => ({
   prepare: () => acquire(1, item, maxPrice ?? MAX_BANISH_PRICE), // put a sanity ceiling of 50k on the banish
 });
 
-function springKickBanish(adventure: AdventureArgument): Banish {
+function springKickBanish(): Banish {
   const run =
     tryFindFreeRunOrBanish(
       freeRunConstraints({ equip: $items`spring shoes` }),
@@ -405,25 +366,14 @@ function springKickBanish(adventure: AdventureArgument): Banish {
     available: () => have($item`spring shoes`),
     price: () => run.cost(),
     macro: () => Macro.skill($skill`Spring Kick`).step(run.macro),
-    prepare: () => {
-      useFamiliar(
-        run.constraints.familiar?.() ??
-          freeFightFamiliar(adventure, {
-            canChooseMacro: false,
-            allowAttackFamiliars: false,
-          }),
-      );
-      run.constraints.preparation?.();
-      // To prevent death of both self and monster
+    prepare: () => run.constraints.preparation?.(),
+    // To prevent death of both self and monster
+    requirement: () =>
       new Requirement(["100 Monster Level, 100 Muscle"], {
         preventEquip: $items`carnivorous potted plant, Kramco Sausage-o-Matic™`,
         forceEquip: [$item`spring shoes`],
-      })
-        .merge(
-          run.constraints.equipmentRequirements?.() ?? new Requirement([], {}),
-        )
-        .maximize();
-    },
+      }),
+    run,
   };
 }
 
@@ -436,13 +386,12 @@ const longBanishes: Banish[] = [
     available: () => myFury() >= 5 && have($skill`Batter Up!`),
     price: () => get("valueOfAdventure"), // Batter up takes an adventure, cost is slightly higher than this because of effect cost
     macro: () => Macro.skill($skill`Batter Up!`),
-    prepare: () => {
-      const club = getClub();
+    requirement: () =>
       new Requirement(["100 Monster Level"], {
         preventEquip: $items`carnivorous potted plant`,
-        forceEquip: [club],
-      }).maximize();
-    },
+        forceEquip: [getClub()],
+      }),
+    spendsTurn: true,
   },
   {
     name: "Nanobrawny",
@@ -462,12 +411,11 @@ const freeBunnyBanish: Banish = {
   name: "Mafia Middle Finger Ring",
   available: () => !get("_mafiaMiddleFingerRingUsed"),
   macro: () => Macro.skill($skill`Show them your ring`),
-  prepare: () => {
+  requirement: () =>
     new Requirement([], {
       preventEquip: $items`carnivorous potted plant`,
       forceEquip: [$item`mafia middle finger ring`],
-    }).maximize();
-  },
+    }),
 };
 
 const iceHouseBanish: Banish = {
@@ -503,10 +451,10 @@ function iceHouseAllowed(): boolean {
   return false;
 }
 
-function banishBunny(): void {
+export function chooseBunnyBanish(): Banish {
   const banishes = [
     ...longBanishes,
-    springKickBanish($location`The Dire Warren`),
+    springKickBanish(),
     ...(!have($item`miniature crystal ball`) ? shortBanishes : []),
   ].filter((b) => b.available());
 
@@ -515,63 +463,18 @@ function banishBunny(): void {
     retrievePrice($item`ice house`) < 1000000 &&
     iceHouseAllowed();
 
-  const banish = usingIceHouseBanish
+  return usingIceHouseBanish
     ? iceHouseBanish
     : getUsingFreeBunnyBanish()
       ? freeBunnyBanish
       : maxBy(banishes, (banish: Banish) => banish.price?.() ?? 0, true);
-  do {
-    banish.prepare?.();
-    garboAdventure(
-      $location`The Dire Warren`,
-      Macro.if_($monster`fluffy bunny`, banish.macro()).target(
-        "fluffy bunny banish",
-      ),
-    );
-  } while (
-    "fluffy bunny" !== get("lastEncounter") &&
-    !get("banishedMonsters").includes("fluffy bunny")
+}
+
+export function isBunnyBanished(): boolean {
+  return (
+    [...getBanishedMonsters().values()].includes($monster`fluffy bunny`) ||
+    [...getBanishedPhyla().values()].includes($monster`fluffy bunny`.phylum)
   );
-}
-
-function getBanishedPhyla(): Map<Skill | Item, Phylum> {
-  const phylumBanish = new Map<Skill | Item, Phylum>();
-  const banishPart = get("banishedPhyla").split(":").slice(0, 2);
-
-  if (banishPart.length === 2) {
-    const [skill, phylum] = banishPart;
-    // for now, the only phylum banish is Patriotic Screech, a skill
-    phylumBanish.set(toSkill(skill), toPhylum(phylum));
-  }
-
-  return phylumBanish;
-}
-
-function initializeDireWarren(): void {
-  visitUrl("museum.php?action=icehouse");
-
-  const banishedMonsters = getBanishedMonsters();
-  const banishedPhyla = getBanishedPhyla();
-
-  if (
-    [...banishedMonsters.values()].find((m) => m === $monster`fluffy bunny`)
-  ) {
-    return;
-  }
-  if (
-    [...banishedPhyla.values()].find((p) => p === $monster`fluffy bunny`.phylum)
-  ) {
-    return;
-  }
-
-  banishBunny();
-}
-
-export function initializeExtrovermectinZones(): void {
-  if (get("beGregariousFightsLeft") === 0) {
-    if (hasMonsterReplacers()) initializeCrates();
-    initializeDireWarren();
-  }
 }
 
 export function gregReady(): boolean {

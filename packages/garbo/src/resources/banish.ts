@@ -1,4 +1,17 @@
-import { isBanished, Item, Monster, myClass, myFury, Skill } from "kolmafia";
+import {
+  banisherDuration,
+  isBanished,
+  Item,
+  Monster,
+  myClass,
+  myFury,
+  myTurncount,
+  Phylum,
+  Skill,
+  toItem,
+  toPhylum,
+  toSkill,
+} from "kolmafia";
 import {
   $class,
   $item,
@@ -8,6 +21,7 @@ import {
   getBanishedMonsters,
   have,
   MonodentOfTheSea,
+  multiSplit,
   StrictMacro,
 } from "libram";
 
@@ -94,5 +108,19 @@ export function chooseBanish(
     // Otherwise use FIFO.
     available[0] ??
     null
+  );
+}
+
+export function getBanishedPhyla(): Map<Skill | Item, Phylum> {
+  return new Map(
+    multiSplit("banishedPhyla", ":", ":", [toPhylum, String, Number])
+      .filter(
+        ([, banisher, turnBanished]) =>
+          turnBanished + banisherDuration(banisher) > myTurncount(),
+      )
+      .map(([phylum, banisher]) => {
+        const item = toItem(banisher);
+        return [item === $item.none ? toSkill(banisher) : item, phylum];
+      }),
   );
 }
