@@ -8,13 +8,14 @@ import {
   ActionSource,
   ensureEffect,
   get,
+  getStep,
   have,
   Mining,
-  questStep,
+  QuestState,
   realmAvailable,
 } from "libram";
 import { GarboTask } from "./engine";
-import { withStash } from "../clan";
+import { stash } from "../stash";
 import {
   burnLibrams,
   freeRunConstraints,
@@ -28,31 +29,45 @@ import { toSpec } from "../outfit/lib";
 import { Macro } from "../combat";
 import { GarboStrategy } from "../combatStrategy";
 import { effectExtenderValue } from "../potions";
+import { meatMood } from "../mood";
+import { estimatedGarboTurns } from "../turns";
+import { safeRestore } from "../restore";
 
 function getRun(): ActionSource {
   return tryFindFreeRunOrBanish(freeRunConstraints()) ?? ltbRun();
 }
+
+function burnMp() {
+  meatMood({ useNativeRestores: false }).execute(estimatedGarboTurns());
+  burnLibrams();
+}
+
+const MP_OUTFIT = {
+  modifier: ["MP", "+switch disembodied hand", "+switch left-hand man"],
+};
 
 const BuffExtensionTasks: GarboTask[] = [
   {
     name: "Platinum Yendorian Express Card",
     completed: () => get("expressCardUsed"),
     do: () => {
-      withStash($items`Platinum Yendorian Express Card`, () => {
+      stash.with($items`Platinum Yendorian Express Card`, () => {
         if (have($item`Platinum Yendorian Express Card`)) {
-          burnLibrams();
+          burnMp();
           use($item`Platinum Yendorian Express Card`);
+          burnMp();
         }
       });
     },
     spendsTurn: false,
     limit: { skip: 1 },
+    outfit: MP_OUTFIT,
   },
   {
     name: "Bag o' Tricks",
     completed: () => get("_bagOTricksUsed"),
     do: () => {
-      withStash($items`Bag o' Tricks`, () => {
+      stash.with($items`Bag o' Tricks`, () => {
         if (have($item`Bag o' Tricks`)) {
           use($item`Bag o' Tricks`);
         }
@@ -66,11 +81,13 @@ const BuffExtensionTasks: GarboTask[] = [
     ready: () => have($item`License to Chill`),
     completed: () => get("_licenseToChillUsed"),
     do: () => {
-      burnLibrams();
+      burnMp();
       use($item`License to Chill`);
+      burnMp();
     },
     spendsTurn: false,
     limit: { skip: 1 },
+    outfit: MP_OUTFIT,
   },
   {
     name: "Such Great Heights",
@@ -78,7 +95,7 @@ const BuffExtensionTasks: GarboTask[] = [
       globalOptions.ascend &&
       sober() &&
       !have($effect`Lucky!`) &&
-      questStep("questM16Temple") > 0 &&
+      getStep("questM16Temple") > QuestState.STARTED &&
       mallPrice($item`stone wool`) <
         3 * get("valueOfAdventure") + effectExtenderValue(3, 10) &&
       !!getRun(),
@@ -87,7 +104,7 @@ const BuffExtensionTasks: GarboTask[] = [
       getRun().constraints.preparation?.();
       ensureEffect($effect`Stone-Faced`);
     },
-    do: $location`The Hidden Temple`,
+    adventure: $location`The Hidden Temple`,
     combat: new GarboStrategy(() =>
       Macro.step(getRun().macro).abortWithMsg(
         "Failed to freerun while attempting to reach Such Great Heights for buff extension",
@@ -106,19 +123,26 @@ const PostBuffExtensionTasks: GarboTask[] = [
     name: "Free 70s Mining",
     ready: () => realmAvailable("hot"),
     completed: () => Mining.countFreeMines() <= 0,
-    do: () => cliExecute("oreo 0"),
+    do: () => {
+      if (!cliExecute("oreo 0 survive=true")) {
+        throw new Error(
+          "Free mining failed; check Oreo's error before continuing.",
+        );
+      }
+    },
+    post: () => safeRestore(true),
     sobriety: "sober",
     spendsTurn: false,
   },
   // TODO Add Shadow Rift here if we ever grimoirize it
 ];
 
-export const BuffExtensionQuest: Quest<GarboTask> = {
+export const BuffExtensionQuest: Quest<GarboTask, unknown> = {
   name: "Buff Extension",
   tasks: BuffExtensionTasks,
 };
 
-export const PostBuffExtensionQuest: Quest<GarboTask> = {
+export const PostBuffExtensionQuest: Quest<GarboTask, unknown> = {
   name: "Post Buff Extension",
   tasks: PostBuffExtensionTasks,
 };

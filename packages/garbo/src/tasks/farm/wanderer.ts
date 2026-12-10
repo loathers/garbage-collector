@@ -28,20 +28,22 @@ import {
   Counter,
   CrepeParachute,
   Delayed,
+  EverfullDarts,
   get,
   getModifier,
+  getStep,
   GingerBread,
   have,
   HeavyRains,
   LegendarySealClubbingClub,
   PeridotOfPeril,
-  questStep,
+  QuestState,
   SourceTerminal,
   TrainSet,
   undelay,
   withChoice,
 } from "libram";
-import { Outfit, OutfitSpec, Quest } from "grimoire-kolmafia";
+import { OutfitSpec, Quest } from "grimoire-kolmafia";
 import {
   canAdventureOrUnlock,
   hasNameCollision,
@@ -51,7 +53,6 @@ import {
 import { Macro } from "../../combat";
 import { GarboStrategy } from "../../combatStrategy";
 import { globalOptions } from "../../config";
-import { wanderer } from "../../garboWanderer";
 import {
   kramcoGuaranteed,
   MEAT_TARGET_MULTIPLIER,
@@ -65,8 +66,9 @@ import {
   waterBreathingEquipment,
 } from "../../outfit/lib";
 import { meatTargetOutfit } from "../../outfit/target";
-import { deliverThesisIfAble } from "../../fights";
-import { GarboTask } from "../engine";
+import { ThesisTask } from "../thesis";
+import { FarmingTask } from "../engine";
+import { FarmingContext } from "../context";
 import {
   canContinue,
   shouldCheckParachute,
@@ -85,6 +87,7 @@ import { bestMidnightAvailable } from "../../resources/gingerbread";
 import { shouldFillLatte, tryFillLatte } from "../../resources/latte";
 import { willYachtzee } from "../../resources/yachtzee";
 import { acquire } from "../../acquire";
+import { ghostAdventure } from "../../resources/protonpack";
 import { FarmingStrategy } from "../../farmingStrategy";
 import { bestYachtzeeFamiliar } from "../yachtzee/familiar";
 
@@ -93,51 +96,28 @@ const isMutant = () => get("_voteMonster") === $monster`terrible mutant`;
 const isSteve = () =>
   get("nextSpookyravenStephenRoom") === $location`The Haunted Laboratory`;
 
-function createWandererOutfit(
-  details: Delayed<WanderDetails>,
-  spec: Delayed<OutfitSpec>,
-  additionalOutfitOptions: Omit<FreeFightOutfitMenuOptions, "wanderOptions">,
-): Outfit {
-  const wanderTarget = wanderer().getTarget(undelay(details));
-  const needPeridot = wanderTarget.peridotMonster !== $monster.none;
-  const needBCZ = wanderTarget.useRefractedGaze ?? false;
-  const needMonodent = wanderTarget.useFeesh ?? false;
-
-  const sourceOutfit = Outfit.from(
-    undelay(spec),
-    new Error(
-      `Failed to build outfit for Wanderer from ${JSON.stringify(undelay(spec))}`,
-    ),
-  );
-  if (wanderTarget.familiar !== $familiar`none`) {
-    sourceOutfit.familiar = wanderTarget.familiar;
-  }
-  if (needPeridot) sourceOutfit.equip($item`Peridot of Peril`);
-  if (needBCZ) sourceOutfit.equip($item`blood cubic zirconia`);
-  if (needMonodent) sourceOutfit.equip($item`Monodent of the Sea`);
-
-  return freeFightOutfit(
-    sourceOutfit.spec(),
-    undelay(details),
-    additionalOutfitOptions,
-  );
-}
-
 function wanderTask(
   details: Delayed<WanderDetails>,
   spec: Delayed<OutfitSpec>,
-  base: Omit<GarboTask, "outfit" | "do" | "choices" | "spendsTurn"> & {
+  base: Omit<
+    Extract<FarmingTask, { combat: GarboStrategy<FarmingContext> }>,
+    "adventure" | "combat" | "outfit" | "do" | "choices" | "spendsTurn"
+  > & {
     combat?: GarboStrategy;
+    adventure?: FarmingTask["adventure"];
   },
-  additionalOutfitOptions: Omit<
-    FreeFightOutfitMenuOptions,
-    "wanderOptions"
-  > = {},
-): GarboTask {
+  additionalOutfitOptions: Delayed<FreeFightOutfitMenuOptions> = {},
+): FarmingTask {
   return {
-    do: () => wanderer().getTarget(undelay(details)).location,
-    choices: () => wanderer().getChoices(undelay(details)),
-    outfit: () => createWandererOutfit(details, spec, additionalOutfitOptions),
+    adventure: () => undelay(details),
+    do: ({ adventure }) => adventure.location,
+    choices: ({ adventure }) => adventure.choices,
+    outfit: ({ adventure }) =>
+      freeFightOutfit(
+        undelay(spec),
+        adventure,
+        undelay(additionalOutfitOptions),
+      ),
     spendsTurn: false,
     combat: new GarboStrategy(() => Macro.basicCombat()),
     ...base,
@@ -148,7 +128,7 @@ function shouldGoUnderwater(): boolean {
   if (!sober()) return false;
   if (myLevel() < 11) return false;
 
-  if (questStep("questS01OldGuy") === -1) {
+  if (getStep("questS01OldGuy") === QuestState.UNSTARTED) {
     visitUrl("place.php?whichplace=sea_oldman&action=oldman_oldman");
   }
 
@@ -239,7 +219,7 @@ const digitizedTarget = () =>
   SourceTerminal.have() &&
   SourceTerminal.getDigitizeMonster() === globalOptions.target;
 
-const BarfTurnTasks: GarboTask[] = [
+const BarfTurnTasks: FarmingTask[] = [
   {
     name: "Latte",
     completed: () => !shouldFillLatte(),
@@ -248,6 +228,10 @@ const BarfTurnTasks: GarboTask[] = [
   },
   {
     name: "Lights Out",
+    adventure: () => ({
+      target: $monster`Stephen Spookyraven`,
+      location: get("nextSpookyravenStephenRoom") ?? $location.none,
+    }),
     ready: () =>
       canAdventure(get("nextSpookyravenStephenRoom") ?? $location`none`) &&
       get("nextSpookyravenStephenRoom") !== get("ghostLocation") &&
@@ -257,7 +241,10 @@ const BarfTurnTasks: GarboTask[] = [
     outfit: () =>
       meatTargetOutfit(
         sober() ? {} : { offhand: $item`Drunkula's wineglass` },
-        get("nextSpookyravenStephenRoom") ?? $location.none,
+        {
+          location: get("nextSpookyravenStephenRoom") ?? $location.none,
+          target: $monster`Stephen Spookyraven`,
+        },
       ),
     spendsTurn: isSteve,
     combat: new GarboStrategy(() =>
@@ -293,10 +280,11 @@ const BarfTurnTasks: GarboTask[] = [
   },
   {
     name: "Proton Ghost",
+    adventure: ghostAdventure,
     ready: () => !!get("ghostLocation"),
     completed: () => get("questPAGhost") === "unstarted",
-    do: () => get("ghostLocation") as Location,
-    outfit: () =>
+    do: ({ adventure }) => adventure.location,
+    outfit: ({ adventure }) =>
       freeFightOutfit(
         {
           modifier:
@@ -307,10 +295,9 @@ const BarfTurnTasks: GarboTask[] = [
             ? $item`protonic accelerator pack`
             : [],
         },
-        get("ghostLocation") as Location,
+        adventure,
       ),
-    choices: () =>
-      wanderer().getChoices(get("ghostLocation") ?? $location.none),
+    choices: ({ adventure }) => adventure.choices,
     combat: new GarboStrategy(() =>
       have($item`protonic accelerator pack`)
         ? Macro.ghostBustin()
@@ -343,23 +330,22 @@ const BarfTurnTasks: GarboTask[] = [
     },
   ),
   {
+    ...ThesisTask,
     name: "Thesis",
     ready: () =>
-      have($familiar`Pocket Professor`) &&
-      myAdventures() === 1 + globalOptions.saveTurns &&
-      $familiar`Pocket Professor`.experience >= 400,
-    completed: () => get("_thesisDelivered"),
-    do: () => deliverThesisIfAble(),
-    sobriety: "sober",
-    spendsTurn: true,
+      ThesisTask.ready() && myAdventures() === 1 + globalOptions.saveTurns,
   },
   {
     name: "Digitize Wanderer (Underwater, for Green Taffy)",
     completed: () => Counter.get("Digitize Monster") > 0,
     ready: shouldGoUnderwater,
     acquire: () => [{ item: $item`pulled green taffy` }],
+    adventure: () => ({
+      location: $location`The Briny Deeps`,
+      target: SourceTerminal.getDigitizeMonster() ?? $monster.none,
+    }),
     do: $location`The Briny Deeps`,
-    outfit: () => meatTargetOutfit({}, $location`The Briny Deeps`),
+    outfit: ({ adventure }) => meatTargetOutfit({}, adventure),
     combat: new GarboStrategy(
       ...digitizeMacros(Macro.item($item`pulled green taffy`)),
     ),
@@ -368,51 +354,36 @@ const BarfTurnTasks: GarboTask[] = [
   },
   {
     name: "Digitize Wanderer",
+    adventure: () => ({
+      location: { wanderer: "wanderer", allowEquipment: false },
+      target: SourceTerminal.getDigitizeMonster() ?? $monster.none,
+    }),
     completed: () => Counter.get("Digitize Monster") > 0,
-    outfit: () =>
+    outfit: ({ adventure }) =>
       digitizedTarget()
-        ? meatTargetOutfit(mimicSpec(), {
-            wanderer: "wanderer",
-            allowEquipment: false,
-          })
-        : freeFightOutfit(
-            undefined,
-            wanderer().getTarget({
-              wanderer: "wanderer",
-              allowEquipment: false,
-            }).location,
-          ),
-    do: () =>
-      wanderer().getTarget({ wanderer: "wanderer", allowEquipment: false })
-        .location,
-    choices: () =>
-      wanderer().getChoices({
-        wanderer: "wanderer",
-        allowEquipment: false,
-      }),
+        ? meatTargetOutfit(mimicSpec(), adventure)
+        : freeFightOutfit(undefined, adventure),
+    do: ({ adventure }) => adventure.location,
+    choices: ({ adventure }) => adventure.choices,
     combat: new GarboStrategy(...digitizeMacros()),
     spendsTurn: () =>
       !SourceTerminal.getDigitizeMonster()?.attributes.includes("FREE"),
   },
   {
     name: "Club Into Next Week Monster",
+    adventure: () => ({
+      location: { wanderer: "wanderer", allowEquipment: false },
+      target:
+        LegendarySealClubbingClub.clubIntoNextWeekMonster() ?? $monster.none,
+    }),
     completed: () => LegendarySealClubbingClub.turnsUntilNextWeekFight() > 0,
-    outfit: () =>
+    outfit: ({ adventure }) =>
       LegendarySealClubbingClub.clubIntoNextWeekMonster() ===
       globalOptions.target
-        ? meatTargetOutfit(mimicSpec(), {
-            wanderer: "wanderer",
-            allowEquipment: false,
-          })
-        : freeFightOutfit({}, { wanderer: "wanderer", allowEquipment: false }),
-    do: () =>
-      wanderer().getTarget({ wanderer: "wanderer", allowEquipment: false })
-        .location,
-    choices: () =>
-      wanderer().getChoices({
-        wanderer: "wanderer",
-        allowEquipment: false,
-      }),
+        ? meatTargetOutfit(mimicSpec(), adventure)
+        : freeFightOutfit({}, adventure),
+    do: ({ adventure }) => adventure.location,
+    choices: ({ adventure }) => adventure.choices,
     combat: new GarboStrategy(() => Macro.target("club 'em into next week")),
     spendsTurn: () =>
       !LegendarySealClubbingClub.clubIntoNextWeekMonster()?.attributes.includes(
@@ -444,6 +415,7 @@ const BarfTurnTasks: GarboTask[] = [
   ),
   {
     name: "Envyfish Egg",
+    adventure: () => globalOptions.target,
     ready: () =>
       have($item`envyfish egg`) &&
       get("envyfishMonster") === globalOptions.target,
@@ -470,6 +442,7 @@ const BarfTurnTasks: GarboTask[] = [
       duplicate: true,
       sobriety: "sober",
     },
+    { everythingLooks: true },
   ),
   wanderTask(
     "yellow ray",
@@ -488,6 +461,7 @@ const BarfTurnTasks: GarboTask[] = [
       sobriety: "sober",
       duplicate: true,
     },
+    { everythingLooks: true },
   ),
   wanderTask(
     "freefight (no items)",
@@ -528,10 +502,11 @@ const BarfTurnTasks: GarboTask[] = [
       sobriety: "sober",
       duplicate: true,
     },
+    { everythingLooks: true },
   ),
   wanderTask(
     "conditional freefight",
-    {
+    () => ({
       offhand:
         guaranteedBullseye() || have($item`spring shoes`)
           ? []
@@ -542,7 +517,7 @@ const BarfTurnTasks: GarboTask[] = [
           ? []
           : $item`spring shoes`,
       modifier: guaranteedBullseye() ? [] : "Monster Level",
-    },
+    }),
     {
       name: "Darts: Bullseye",
       ready: safeToAttemptBullseye,
@@ -556,6 +531,14 @@ const BarfTurnTasks: GarboTask[] = [
       ),
       sobriety: "sober",
       duplicate: true,
+    },
+    () => {
+      const bullseyeChance = EverfullDarts.bullseyeChance();
+      // A missed dart falls through to a freerun.
+      return {
+        outcomes: { win: bullseyeChance, run: 1 - bullseyeChance },
+        everythingLooks: true,
+      };
     },
   ),
   wanderTask(
@@ -625,10 +608,12 @@ const BarfTurnTasks: GarboTask[] = [
       familiarOptions: {
         mode: "run",
       },
+      everythingLooks: true,
     },
   ),
   {
     name: "Yachtzee (Cooldown ready)",
+    ready: () => romanticMonsterImpossible(),
     completed: () => get("encountersUntilYachtzeeChoice") > 0,
     outfit: () => {
       setLocation($location`The Sunken Party Yacht`);
@@ -642,7 +627,7 @@ const BarfTurnTasks: GarboTask[] = [
       }
       return spec;
     },
-    do: $location`The Sunken Party Yacht`,
+    adventure: $location`The Sunken Party Yacht`,
     choices: { 918: 2 },
     combat: new GarboStrategy(() =>
       Macro.abortWithMsg("Hit unexpected combat!"),
@@ -652,7 +637,7 @@ const BarfTurnTasks: GarboTask[] = [
   {
     name: "Gingerbread Noon",
     completed: () => GingerBread.minutesToNoon() !== 0,
-    do: $location`Gingerbread Train Station`,
+    adventure: $location`Gingerbread Train Station`,
     choices: { 1204: 1 },
     combat: new GarboStrategy(() =>
       Macro.abortWithMsg(
@@ -664,6 +649,7 @@ const BarfTurnTasks: GarboTask[] = [
   },
   {
     name: "Gingerbread Midnight",
+    adventure: () => bestMidnightAvailable().location,
     completed: () => GingerBread.minutesToMidnight() !== 0,
     do: () => bestMidnightAvailable().location,
     choices: () => bestMidnightAvailable().choices,
@@ -684,6 +670,7 @@ const BarfTurnTasks: GarboTask[] = [
   },
   {
     name: "Rain Man",
+    adventure: () => globalOptions.target,
     ready: () => myRain() >= 50 && have($skill`Rain Man`),
     completed: () => myRain() < 50,
     do: () => {
@@ -695,6 +682,7 @@ const BarfTurnTasks: GarboTask[] = [
   },
   {
     name: "Make Mimic Eggs (maximum eggs)",
+    adventure: () => globalOptions.target,
     ready: () => shouldMakeEgg(true),
     completed: () => get("_mimicEggsObtained") >= 11,
     do: () => {
@@ -710,6 +698,7 @@ const BarfTurnTasks: GarboTask[] = [
   },
   {
     name: "Fight Mimic Eggs",
+    adventure: () => globalOptions.target,
     ready: () => globalOptions.ascend,
     completed: () =>
       ChestMimic.differentiableQuantity(globalOptions.target) === 0,
@@ -720,13 +709,14 @@ const BarfTurnTasks: GarboTask[] = [
   },
   {
     name: "Liana Parachute",
+    adventure: $monster`dense liana`,
     ready: () =>
       (sober() ||
         (have($item`Drunkula's wineglass`) &&
           canEquip($item`Drunkula's wineglass`))) &&
       CrepeParachute.have() &&
       shouldCheckParachute() &&
-      questStep("questL11Worship") > 3 &&
+      getStep("questL11Worship") > 3 &&
       have($item`antique machete`), // TODO Support other machete's
     completed: () => have($effect`Everything looks Beige`),
     outfit: () =>
@@ -761,6 +751,10 @@ const BarfTurnTasks: GarboTask[] = [
   },
   {
     name: "Fight Cookbookbat Quest Target",
+    adventure: () => ({
+      target: get("_cookbookbatQuestMonster") ?? $monster.none,
+      location: get("_cookbookbatQuestLastLocation") ?? $location.none,
+    }),
     ready: () => {
       const questMonster = get("_cookbookbatQuestMonster");
       if (!questMonster || hasNameCollision(questMonster)) return false;
@@ -786,13 +780,11 @@ const BarfTurnTasks: GarboTask[] = [
       const questLocation = get("_cookbookbatQuestLastLocation");
       return !questLocation || !PeridotOfPeril.canImperil(questLocation);
     },
-    choices: () => ({
+    choices: ({ adventure }) => ({
       1557: `1&bandersnatch=${get("_cookbookbatQuestMonster")?.id ?? 0}`,
-      ...wanderer().getChoices(
-        get("_cookbookbatQuestLastLocation") ?? $location.none,
-      ),
+      ...adventure.choices,
     }),
-    outfit: () =>
+    outfit: ({ adventure }) =>
       freeFightOutfit(
         {
           equip: sober()
@@ -800,15 +792,15 @@ const BarfTurnTasks: GarboTask[] = [
             : $items`Peridot of Peril, Drunkula's wineglass`,
           familiar: $familiar`Cookbookbat`,
         },
-        get("_cookbookbatQuestLastLocation") ?? Location.none,
+        adventure,
       ),
-    do: () => get("_cookbookbatQuestLastLocation"),
+    do: ({ adventure }) => adventure.location,
     combat: new GarboStrategy(() => Macro.basicCombat()),
     spendsTurn: true,
   },
 ];
 
-export const WandererQuest: Quest<GarboTask, unknown> = {
+export const WandererQuest: Quest<FarmingTask, FarmingContext> = {
   name: "Wanderers",
   tasks: BarfTurnTasks,
   completed: () => !canContinue(),

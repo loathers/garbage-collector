@@ -5,6 +5,8 @@ import { $item, $items, $location, $monster } from "libram";
 export enum FarmingMethod {
   BARF_MOUNTAIN = "Barf Mountain",
   THE_CORAL_CORRAL = "The Coral Corral",
+  THE_MARINARA_TRENCH = "The Marinara Trench",
+  MOB_PENGUIN_CAPO = "The Copperhead Club",
 }
 
 const workshedAliases = [
@@ -15,7 +17,7 @@ const workshedAliases = [
   },
   { item: $item`Little Geneticist DNA-Splicing Lab`, aliases: ["dnalab"] },
 ];
-const unaliasedSheds = $items`TakerSpace letter of Marque, cold medicine cabinet, diabolic pizza cube, portable Mayo Clinic, spinning wheel, warbear auto-anvil, warbear chemistry lab, warbear high-efficiency still, warbear induction oven, warbear jackhammer drill press, warbear LP-ROM burner`;
+const unaliasedSheds = $items`Hell's Bell Choir, TakerSpace letter of Marque, cold medicine cabinet, diabolic pizza cube, portable Mayo Clinic, spinning wheel, warbear auto-anvil, warbear chemistry lab, warbear high-efficiency still, warbear induction oven, warbear jackhammer drill press, warbear LP-ROM burner`;
 const allWorkshedAliases = [
   ...workshedAliases.map(({ item, aliases }) => {
     return { item: item, aliases: [...aliases, item.name.toLowerCase()] };
@@ -44,6 +46,14 @@ const farmingStrategyAliases: Record<
       "coral",
       "cows",
     ],
+  },
+  [FarmingMethod.THE_MARINARA_TRENCH]: {
+    location: $location`The Marinara Trench`,
+    aliases: ["trench", "marinara", "inko", "squido", "ATTheSea"],
+  },
+  [FarmingMethod.MOB_PENGUIN_CAPO]: {
+    location: $location`The Copperhead Club`,
+    aliases: ["pingu", "copperhead", "fish head", "envelope"],
   },
 };
 
@@ -106,6 +116,11 @@ You can use multiple options in conjunction, e.g. "garbo nobarf ascend"',
       setting: "",
       help: "operate under the assumption that you're ascending after running it, rather than experiencing rollover. It will use borrowed time, it won't charge stinky cheese items, etc.",
       default: false,
+    }),
+    debug: Args.flag({
+      setting: "",
+      help: "Turn on libram debugging.",
+      hidden: true,
     }),
     loginvalidwishes: Args.flag({
       setting: "",
@@ -311,12 +326,22 @@ You can use multiple options in conjunction, e.g. "garbo nobarf ascend"',
     /*
       Hidden preferences, CLI input ignored
     */
+    argsFilled: Args.custom<boolean>(
+      { hidden: true, default: false },
+      () => false,
+      "",
+    ),
     stopTurncount: Args.custom<number | null>(
       { hidden: true, default: null },
       () => null,
       "",
     ),
     saveTurns: Args.custom<number>({ hidden: true, default: 0 }, () => 0, ""),
+    farmingStarted: Args.custom<boolean>(
+      { hidden: true, default: false },
+      () => false,
+      "",
+    ),
     askedAboutWish: Args.custom<boolean>(
       { hidden: true, default: false },
       () => false,
@@ -332,6 +357,11 @@ You can use multiple options in conjunction, e.g. "garbo nobarf ascend"',
       () => false,
       "",
     ),
+    targetAngryTourists: Args.custom<boolean>(
+      { hidden: true, default: false },
+      () => false,
+      "",
+    ),
     dietCompleted: Args.flag({
       hidden: true,
       default: false,
@@ -339,6 +369,12 @@ You can use multiple options in conjunction, e.g. "garbo nobarf ascend"',
   },
   { positionalArgs: ["turns"] },
 );
+
+export function fillArgs(argString: string): void {
+  globalOptions.argsFilled = false;
+  Args.fill(globalOptions, argString);
+  globalOptions.argsFilled = true;
+}
 
 export function isQuickGear(): boolean {
   return globalOptions.quick || globalOptions.quickgear;

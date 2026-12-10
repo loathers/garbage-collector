@@ -12,7 +12,6 @@ import {
   restoreHp,
   restoreMp,
   toInt,
-  useFamiliar,
   visitUrl,
 } from "kolmafia";
 import { Quest } from "grimoire-kolmafia";
@@ -40,12 +39,10 @@ import {
 import { Macro } from "../combat";
 import { GarboStrategy } from "../combatStrategy";
 import { globalOptions } from "../config";
-import {
-  freeRunConstraints,
-  safeRestoreMpTarget,
-  tryFindFreeRunOrBanish,
-} from "../lib";
+import { freeRunConstraints, tryFindFreeRunOrBanish } from "../lib";
+import { safeRestoreMpTarget } from "../restore";
 import { GarboTask } from "./engine";
+import { freeFightOutfit } from "../outfit/free";
 
 function queryEggNetIncomplete(): Map<Monster, number> {
   try {
@@ -93,7 +90,7 @@ function findDonateMonster(
   const incomplete = queryEggNetIncomplete();
   const priority = queryEggNetPriority();
   if (incomplete.size === 0) return undefined;
-  const maxMonsterId = $monster`beef bodyguard bat`.id; // Last Update Feb 24 2026
+  const maxMonsterId = $monster`attentive demon`.id; // Last Update Dec 3 2026
   const banned = new Set<Monster>([
     ...$monsters
       .all()
@@ -198,6 +195,9 @@ function mimicEggDonation(): GarboTask[] {
     },
     {
       name: `Harvest mimic eggs`,
+      adventure: donation.monster,
+      outfit: () =>
+        freeFightOutfit({ familiar: $familiar`Chest Mimic` }, donation.monster),
       ready: () =>
         CombatLoversLocket.canReminisce(donation.monster) &&
         (!!escape || donation.monster.attributes.includes("FREE")) &&
@@ -230,7 +230,6 @@ function mimicEggDonation(): GarboTask[] {
         () => Macro.kill(),
       ),
       prepare: () => {
-        useFamiliar($familiar`Chest Mimic`);
         escape?.prepare(monsterRequirements(donation.monster));
         if (haveEquipped($item`unwrapped knock-off retro superhero cape`)) {
           RetroCape.set("heck", "hold");
@@ -247,7 +246,9 @@ function mimicEggDonation(): GarboTask[] {
   ];
 }
 
-export const FreeMimicEggDonationQuest: Delayed<Quest<GarboTask>> = () => ({
+export const FreeMimicEggDonationQuest: Delayed<
+  Quest<GarboTask, unknown>
+> = () => ({
   name: "Free Mimic Egg Donation",
   tasks: [...mimicEggDonation()],
   ready: () =>

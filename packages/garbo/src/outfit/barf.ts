@@ -2,12 +2,9 @@ import { Outfit, OutfitSpec } from "grimoire-kolmafia";
 import {
   cliExecute,
   Familiar,
-  inebrietyLimit,
   Item,
   myClass,
-  myFamiliar,
   myFury,
-  myInebriety,
   retrieveItem,
   setLocation,
   toSlot,
@@ -15,7 +12,6 @@ import {
 } from "kolmafia";
 import {
   $class,
-  $familiar,
   $item,
   $items,
   $skill,
@@ -27,22 +23,22 @@ import {
   undelay,
 } from "libram";
 import { barfFamiliar } from "../familiar/barfFamiliar";
+import { sober } from "../lib";
 import { chooseBjorn } from "./bjorn";
 import { bonusGear, toyCupidBow } from "./dropsgear";
 import {
   applyCheeseBonus,
   bestBjornalike,
-  cleaverCheck,
-  validateGarbageFoldable,
-} from "./lib";
-import {
   BonusEquipMode,
-  MEAT_TARGET_MULTIPLIER,
+  cleaverCheck,
   modeValueOfItem,
   modeValueOfMeat,
-} from "../lib";
+  validateGarbageFoldable,
+} from "./lib";
 import { trackMarginalTurnExtraValue } from "../session";
 import { FarmingStrategy } from "../farmingStrategy";
+import { specialFamiliarOutfits } from "../familiar/specialFamiliarOutfits";
+import { stillsuitBonus } from "../resources/stillsuit";
 
 function chooseGun() {
   if (have($item`love`)) {
@@ -109,9 +105,6 @@ const POINTER_RING_SPECS: (
   },
 ];
 
-const trueInebrietyLimit = () =>
-  inebrietyLimit() - (myFamiliar() === $familiar`Stooper` ? 1 : 0);
-
 export function computeBarfOutfit(
   spec: OutfitSpec & { familiar: Familiar },
   sim = false,
@@ -125,22 +118,12 @@ export function computeBarfOutfit(
 
   setLocation(FarmingStrategy.location);
 
-  outfit.addBonuses(bonusGear(BonusEquipMode.BARF, !sim));
+  outfit.addBonuses(bonusGear(BonusEquipMode.BARF, { simulate: sim }));
   applyCheeseBonus(outfit, BonusEquipMode.BARF);
 
-  if (outfit.familiar === $familiar`Jill-of-All-Trades`) {
-    outfit.equip($item`LED candle`);
-    outfit.setModes({ jillcandle: "ultraviolet" });
-  }
-
-  if (
-    outfit.familiar === $familiar`Chest Mimic` &&
-    $familiar`Chest Mimic`.experience < 550
-  ) {
-    const famExpValue =
-      (MEAT_TARGET_MULTIPLIER() * get("valueOfAdventure")) / 50;
-    outfit.modifier.push(`${famExpValue} Familiar Experience`);
-  }
+  const specialFamiliar = specialFamiliarOutfits.get(spec.familiar);
+  if (specialFamiliar?.equip) outfit.equip(specialFamiliar.equip);
+  specialFamiliar?.configureOutfit?.(outfit);
 
   const bjornChoice = chooseBjorn(BonusEquipMode.BARF, spec.familiar, sim);
 
@@ -149,11 +132,21 @@ export function computeBarfOutfit(
   }
   outfit.modifier.push(
     `${modeValueOfMeat(BonusEquipMode.BARF)} Meat Drop`,
-    `${modeValueOfItem(BonusEquipMode.BARF)} Item Drop`,
     "-tie",
   );
 
-  if (myInebriety() > trueInebrietyLimit()) {
+  const farmingItemDropValue = modeValueOfItem(BonusEquipMode.BARF);
+  const { valuePerItemDrop, maximumItemDrop } =
+    specialFamiliar?.itemDropObjective?.(farmingItemDropValue) ?? {
+      valuePerItemDrop: farmingItemDropValue,
+    };
+  outfit.modifier.push(
+    `${valuePerItemDrop} Item Drop${
+      maximumItemDrop === undefined ? "" : ` ${maximumItemDrop} Max`
+    }`,
+  );
+
+  if (!sober()) {
     if (!outfit.equip($item`Drunkula's wineglass`)) {
       throw new Error(
         "We're overdrunk but have found ourself unable to equip a wineglass!",
@@ -179,7 +172,8 @@ export function computeBarfOutfit(
   }
 
   if (!sim) {
-    outfit.addBonuses(toyCupidBow(spec.familiar));
+    outfit.setBonus($item`tiny stillsuit`, stillsuitBonus());
+    outfit.addBonuses(toyCupidBow(outfit));
   }
 
   const bjornalike = bestBjornalike(outfit);

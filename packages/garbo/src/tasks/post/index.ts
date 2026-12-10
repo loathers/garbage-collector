@@ -32,6 +32,7 @@ import {
   AutumnAton,
   BurningLeaves,
   CinchoDeMayo,
+  Counter,
   DesignerSweatpants,
   FloristFriar,
   get,
@@ -56,6 +57,7 @@ import {
   bestJuneCleaverOption,
   freeRest,
   juneCleaverChoiceValues,
+  sober,
   unlimitedFreeRunList,
   valueJuneCleaverOption,
 } from "../../lib";
@@ -259,16 +261,18 @@ const juneCleaverChoices = () =>
 function juneCleaver(): GarboPostTask {
   return {
     name: "June Cleaver",
+    adventure: () =>
+      sober() ? $location`Noob Cave` : $location`Drunken Stupor`,
     ready: () =>
       JuneCleaver.have() &&
       teleportEffects.every((e) => !have(e)) &&
+      !Counter.exists("portscan.edu") &&
       myAdventures() > 0,
     completed: () => get("_juneCleaverFightsLeft") > 0,
     do: () => {
-      const location =
-        myInebriety() > inebrietyLimit()
-          ? $location`Drunken Stupor`
-          : $location`Noob Cave`;
+      const location = sober()
+        ? $location`Noob Cave`
+        : $location`Drunken Stupor`;
       withProperty("recoveryScript", "", () => adv1(location, 1));
     },
     outfit: { weapon: $item`June cleaver` },
@@ -284,7 +288,7 @@ function juneCleaver(): GarboPostTask {
         ["Poetic Justice", "Lost and Found"].includes(get("lastEncounter")) &&
         have($effect`Beaten Up`)
       ) {
-        useSkill($skill`Tongue of the Walrus`);
+        useSkill(1, $skill`Tongue of the Walrus`);
       }
     },
   };
@@ -446,7 +450,11 @@ function acquireAbortFreeRun(): GarboPostTask {
     name: "Acquire Best Free Run in Case of Abort",
     completed: () =>
       getBestAbortFreeRun() === $item`none` || have(getBestAbortFreeRun()),
-    do: () => acquire(1, getBestAbortFreeRun(), get("valueOfAdventure"), false),
+    do: () => {
+      if (!acquire(1, getBestAbortFreeRun(), get("valueOfAdventure"), false)) {
+        bestAbortFreeRun = $item.none;
+      }
+    },
   };
 }
 
@@ -481,7 +489,7 @@ function usePorkToilet(): GarboPostTask {
   };
 }
 
-export function PostQuest<C = void>(
+export function PostQuest<C = unknown>(
   completed?: () => boolean,
 ): Quest<GarboTask<C>, C> {
   return {

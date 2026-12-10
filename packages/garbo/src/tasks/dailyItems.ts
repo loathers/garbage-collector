@@ -8,7 +8,6 @@ import {
   getCampground,
   getClanLounge,
   getMonsters,
-  inebrietyLimit,
   Item,
   itemAmount,
   itemDropsArray,
@@ -16,7 +15,6 @@ import {
   mallPrice,
   meatPockets,
   myAscensions,
-  myInebriety,
   pickedPockets,
   pocketItems,
   pocketMeat,
@@ -41,27 +39,37 @@ import {
   $skill,
   $skills,
   AprilingBandHelmet,
+  BlackRoseGarden,
   BurningLeaves,
   ChateauMantegna,
   ClosedCircuitPayphone,
   get,
+  getStep,
   have,
   maxBy,
-  questStep,
+  set,
   SourceTerminal,
   sum,
   withChoice,
 } from "libram";
 import { acquire } from "../acquire";
 import { globalOptions } from "../config";
-import { aprilFoolsRufus } from "../lib";
+import { aprilFoolsRufus, sober } from "../lib";
 import { rufusPotion } from "../potions";
 import { garboAverageValue, garboValue } from "../garboValue";
 import { GarboTask } from "./engine";
+import { Macro } from "../combat";
+import { GarboStrategy } from "../combatStrategy";
 import { getBestAprilInstruments } from "../resources/aprilingband";
 import { archaeologySpadeTask } from "../resources/archaelogistSpade";
 import { candyMapDailyTasks } from "../resources/candyMap";
 import { doingGregFight } from "../resources/extrovermectin";
+import {
+  bestHarvestSwap,
+  blackRoseWillGrow,
+  canSwapGarden,
+  harvestGarden,
+} from "../resources/garden";
 import { leprecondoTask } from "../resources/leprecondo";
 import { mayamCalendarSummon } from "../resources/mayam";
 import { augustSummonTasks } from "../resources/scepter";
@@ -190,9 +198,11 @@ function getBestDevilerCandy(): Item {
 }
 
 const chooseAprilFamiliar = () => {
-  const experienceFamiliars = getExperienceFamiliars("free").filter(
-    ({ familiar }) => familiar.experience <= 360,
-  );
+  const experienceFamiliars = getExperienceFamiliars(
+    "free",
+    40,
+    "award",
+  ).filter(({ familiar }) => familiar.experience <= 360);
   if (experienceFamiliars.length) {
     return maxBy(experienceFamiliars, "expectedValue").familiar;
   }
@@ -211,6 +221,14 @@ const SummonTasks: GarboTask[] = [
       },
   ),
 ];
+
+function cheapestInterestingCoinItemCost(): number {
+  return Math.min(
+    ...Item.all()
+      .filter((item) => sellsItem($coinmaster`Interesting Coin`, item))
+      .map((item) => sellPrice($coinmaster`Interesting Coin`, item)),
+  );
+}
 
 let triedForest = false;
 const DailyItemTasks: GarboTask[] = [
@@ -287,6 +305,39 @@ const DailyItemTasks: GarboTask[] = [
         );
         const toBuy = Math.floor(get("availableSeptEmbers") / cost);
         buy($coinmaster`Sept-Ember Censer`, toBuy, item);
+      }
+    },
+    spendsTurn: false,
+  },
+  {
+    name: "Spend Interesting Coins",
+    ready: () => have($item`Interesting Coin`) && globalOptions.ascend,
+    completed: () =>
+      itemAmount($item`Interesting Coin`) < cheapestInterestingCoinItemCost(),
+    do: (): void => {
+      while (itemAmount($item`Interesting Coin`) >= 0) {
+        // We visit URL to reset new shop prices
+        visitUrl("shop.php?whichshop=interesting");
+        const itemsWithCosts = Item.all()
+          .filter(
+            (i) =>
+              sellsItem($coinmaster`Interesting Coin`, i) &&
+              sellPrice($coinmaster`Interesting Coin`, i) <=
+                itemAmount($item`Interesting Coin`),
+          )
+          .map((item) => ({
+            item,
+            cost: sellPrice($coinmaster`Interesting Coin`, item),
+            value:
+              garboValue(item) / sellPrice($coinmaster`Interesting Coin`, item),
+          }));
+
+        if (itemsWithCosts.length === 0) {
+          break;
+        }
+
+        const { item } = maxBy(itemsWithCosts, "value");
+        buy($coinmaster`Interesting Coin`, 1, item);
       }
     },
     spendsTurn: false,
@@ -455,7 +506,7 @@ const DailyItemTasks: GarboTask[] = [
     name: "Request Sandwich",
     ready: () => have($skill`Request Sandwich`),
     completed: () => get("_requestSandwichSucceeded"),
-    do: () => useSkill($skill`Request Sandwich`),
+    do: () => useSkill(1, $skill`Request Sandwich`),
     limit: { skip: 10 },
     spendsTurn: false,
   },
@@ -463,7 +514,7 @@ const DailyItemTasks: GarboTask[] = [
     name: "Demand Sandwich",
     ready: () => have($skill`Demand Sandwich`),
     completed: () => get("_demandSandwich") > 0,
-    do: () => useSkill($skill`Demand Sandwich`),
+    do: () => useSkill(1, $skill`Demand Sandwich`),
     spendsTurn: false,
   },
   {
@@ -519,7 +570,7 @@ const DailyItemTasks: GarboTask[] = [
     do: () => {
       const knives = $items`boot knife, broken beer bottle, sharpened spoon, candy knife, soap knife`;
       knives.forEach((item) => putCloset(itemAmount(item), item));
-      useSkill($skill`That's Not a Knife`);
+      useSkill(1, $skill`That's Not a Knife`);
     },
     spendsTurn: false,
   },
@@ -585,22 +636,19 @@ const DailyItemTasks: GarboTask[] = [
     ready: () =>
       have($item`candy cane sword cane`) &&
       canAdventure($location`An Overgrown Shrine (Northeast)`) &&
-      (!(myInebriety() > inebrietyLimit()) ||
+      (sober() ||
         (have($item`Drunkula's wineglass`) &&
           canEquip($item`Drunkula's wineglass`))),
     completed: () => get("_candyCaneSwordOvergrownShrine"),
-    do: () => {
-      visitUrl("adventure.php?snarfblat=348");
-      runChoice(4);
-      runChoice(6);
-    },
+    adventure: $location`An Overgrown Shrine (Northeast)`,
+    choices: { 785: 4 },
     outfit: () => ({
       weapon: $item`candy cane sword cane`,
-      offhand:
-        myInebriety() > inebrietyLimit()
-          ? $item`Drunkula's wineglass`
-          : undefined,
+      offhand: !sober() ? $item`Drunkula's wineglass` : undefined,
     }),
+    combat: new GarboStrategy(() =>
+      Macro.abortWithMsg("Unexpected combat while collecting shrine Meat!"),
+    ),
     limit: { skip: 3 },
     spendsTurn: false,
   },
@@ -610,7 +658,7 @@ const DailyItemTasks: GarboTask[] = [
       get("_shadowAffinityToday") || _shouldClearRufusQuest !== null,
     do: (): void => {
       const value = rufusPotion.value(highMeatMonsterCount());
-      const price = rufusPotion.price(false);
+      const price = rufusPotion.price();
       _shouldClearRufusQuest = value.some(
         (value) =>
           (!globalOptions.nobarf || value.name === "target") &&
@@ -684,7 +732,7 @@ const DailyItemTasks: GarboTask[] = [
   },
   {
     name: "Turn In Rufus Quest for Forest",
-    ready: () => questStep("questRufus") === 1,
+    ready: () => getStep("questRufus") === 1,
     completed: () =>
       get("_shadowForestLooted") || have($item`Rufus's shadow lodestone`),
     do: () => ClosedCircuitPayphone.submitQuest(),
@@ -735,7 +783,7 @@ const DailyItemTasks: GarboTask[] = [
     completed: () => !AprilingBandHelmet.canPlay($item`Apriling band piccolo`),
     spendsTurn: false,
   },
-  mayamCalendarSummon(),
+  ...mayamCalendarSummon(),
   {
     name: "Devil Cheapest Candy",
     ready: () => have($item`candy egg deviler`), // TODO: Support guild stash
@@ -777,9 +825,48 @@ const DailyItemTasks: GarboTask[] = [
     },
     spendsTurn: false,
   },
+  {
+    name: "Rose Garden Items",
+    ready: () =>
+      (canSwapGarden() && BlackRoseGarden.have()) ||
+      BlackRoseGarden.installed(),
+    completed: () => get("_garbo_roseGardenLooted", false),
+    prepare: () => {
+      if (have($item`black garden rose`)) {
+        use($item`black garden rose`);
+      }
+      if (SourceTerminal.have()) {
+        SourceTerminal.educate([$skill`Extract`, $skill`Portscan`]);
+      }
+    },
+    do: () => {
+      BlackRoseGarden.obtainItems();
+      set("_garbo_roseGardenLooted", true);
+    },
+    post: () => {
+      if (canSwapGarden() && have($item`packet of tall grass seeds`)) {
+        use($item`packet of tall grass seeds`);
+      }
+    },
+    spendsTurn: false,
+  },
+  {
+    name: "Swap Garden and Harvest",
+    ready: () =>
+      // Is this the only time we can swap a garden and still harvest?
+      BlackRoseGarden.installed() &&
+      !blackRoseWillGrow() &&
+      have(bestHarvestSwap()),
+    completed: () => !canSwapGarden(),
+    do: () => {
+      use(bestHarvestSwap());
+      harvestGarden();
+    },
+    spendsTurn: false,
+  },
 ];
 
-export const DailyItemsQuest: Quest<GarboTask> = {
+export const DailyItemsQuest: Quest<GarboTask, unknown> = {
   name: "Daily Items",
   tasks: [...SummonTasks, ...DailyItemTasks],
 };

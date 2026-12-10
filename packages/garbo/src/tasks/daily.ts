@@ -1,3 +1,4 @@
+import { stash } from "../stash";
 import {
   adv1,
   canadiaAvailable,
@@ -15,7 +16,6 @@ import {
   handlingChoice,
   haveEquipped,
   holiday,
-  inebrietyLimit,
   isOnline,
   Item,
   itemAmount,
@@ -24,7 +24,6 @@ import {
   myClass,
   myDaycount,
   myHash,
-  myInebriety,
   myPath,
   myPrimestat,
   print,
@@ -33,7 +32,6 @@ import {
   runChoice,
   toSlot,
   totalTurnsPlayed,
-  toUrl,
   use,
   visitUrl,
   votingBoothInitiatives,
@@ -49,15 +47,15 @@ import {
   $monster,
   $slot,
   BeachComb,
-  Clan,
   findLeprechaunMultiplier,
   get,
   getModifier,
+  getStep,
   getTodaysHolidayWanderers,
   have,
   maxBy,
   Pantogram,
-  questStep,
+  QuestState,
   realmAvailable,
   SongBoom,
   SourceTerminal,
@@ -66,12 +64,12 @@ import {
   Witchess,
 } from "libram";
 import { acquire } from "../acquire";
-import { withStash } from "../clan";
+import { getWhitelistedClans, withClan } from "../clan";
 import { globalOptions } from "../config";
 import { copyTargetCount } from "../target/fights";
 import { meatFamiliar } from "../familiar/meatFamiliar";
 import { estimatedAttunementTentacles } from "../fights";
-import { baseMeat, HIGHLIGHT, songboomMeat, targetMeat } from "../lib";
+import { HIGHLIGHT, sober, songboomMeat, targetMeat } from "../lib";
 import { garboValue } from "../garboValue";
 import {
   estimatedGarboTurns,
@@ -88,8 +86,9 @@ import {
 } from "../resources/realm";
 import { Macro } from "../combat";
 import { GarboStrategy } from "../combatStrategy";
-import { luckyGoldRingDropValues } from "../outfit/dropsgearAccessories";
+import { luckyGoldRingDropValues } from "../outfit/dropsgear";
 import { embezzlerFights } from "./embezzler";
+import { FarmingStrategy } from "../farmingStrategy";
 
 const photoBoothItems = $items`Sheriff badge, Sheriff pistol, Sheriff moustache, feather boa, oversized monocle on a stick, fake huge beard`;
 const closetItems = $items`4-d camera, sand dollar, unfinished ice sculpture`;
@@ -121,7 +120,7 @@ function voterSetup(): void {
       0.3 *
         ((1000 + songboomMeat()) * embezzlerFights() +
           targetMeat() * copyTargetCount() +
-          baseMeat() *
+          FarmingStrategy.baseMeat() *
             (estimatedGarboTurns() - copyTargetCount() - embezzlerFights())),
     ],
     [
@@ -235,7 +234,9 @@ function pantogram(): void {
     const bestPantsValue = Math.max(0, ...alternativePants);
 
     pantogramValue =
-      (100 + 0.6 * baseMeat() - (bestPantsValue * baseMeat()) / 100) *
+      (100 +
+        0.6 * FarmingStrategy.baseMeat() -
+        (bestPantsValue * FarmingStrategy.baseMeat()) / 100) *
       estimatedGarboTurns();
   }
   const cloverPrice = Math.min(
@@ -268,14 +269,7 @@ function nepQuest(): void {
   }
 
   if (get("_questPartyFair") === "unstarted") {
-    visitUrl(toUrl($location`The Neverending Party`));
-    if (
-      ["food", "booze", "trash", "dj"].includes(get("_questPartyFairQuest"))
-    ) {
-      runChoice(1); // Accept quest
-    } else {
-      runChoice(2); // Decline quest
-    }
+    adv1($location`The Neverending Party`);
   }
 
   if (["food", "booze"].includes(get("_questPartyFairQuest"))) {
@@ -547,7 +541,7 @@ const DailyTasks: GarboTask[] = [
     name: $item`defective Game Grid token`.name,
     completed: () => get("_defectiveTokenUsed"),
     do: () =>
-      withStash([$item`defective Game Grid token`], () =>
+      stash.with([$item`defective Game Grid token`], () =>
         use(1, $item`defective Game Grid token`),
       ),
     spendsTurn: false,
@@ -608,7 +602,8 @@ const DailyTasks: GarboTask[] = [
   },
   {
     name: "Friar's Blessing",
-    ready: () => questStep("questL06Friar") === 999,
+    ready: () =>
+      getStep("questL06Friar", QuestState.FINISHED) === QuestState.FINISHED,
     completed: () => get("friarsBlessingReceived"),
     do: () => cliExecute("friars familiar"),
     spendsTurn: false,
@@ -641,13 +636,15 @@ const DailyTasks: GarboTask[] = [
       have($item`Clan VIP Lounge key`) &&
       getClanLounge()["Clan Carnival Game"] !== undefined &&
       isOnline("OnlyFax") &&
-      Clan.getWhitelisted().find(
+      getWhitelistedClans().some(
         (c) => c.name === "Bonus Adventures from Hell",
-      ) !== undefined,
+      ),
     completed: () => get("_clanFortuneConsultUses") >= 3,
     do: (): void => {
-      Clan.with("Bonus Adventures from Hell", () =>
-        cliExecute(`fortune ${getPlayerId("OnlyFax")}`),
+      withClan(
+        "Bonus Adventures from Hell",
+        "To stop garbo using the fortune teller, remove your 'Bonus Adventures from Hell' whitelist.",
+        () => cliExecute(`fortune ${getPlayerId("OnlyFax")}`),
       );
       if (get("_clanFortuneConsultUses") < 3) wait(10);
     },
@@ -687,20 +684,14 @@ const DailyTasks: GarboTask[] = [
   },
   {
     name: "SongBoom Buff",
-    ready: () =>
-      SongBoom.have() &&
-      SongBoom.songChangesLeft() > 0 &&
-      myInebriety() <= inebrietyLimit(),
+    ready: () => SongBoom.have() && SongBoom.songChangesLeft() > 0 && sober(),
     completed: () => SongBoom.song() === "Total Eclipse of Your Meat",
     do: () => SongBoom.setSong("Total Eclipse of Your Meat"),
     spendsTurn: false,
   },
   {
     name: "SongBoom Buff (Drunk)",
-    ready: () =>
-      SongBoom.have() &&
-      SongBoom.songChangesLeft() > 0 &&
-      myInebriety() > inebrietyLimit(),
+    ready: () => SongBoom.have() && SongBoom.songChangesLeft() > 0 && !sober(),
     completed: () => SongBoom.song() === "Food Vibrations",
     do: () => SongBoom.setSong("Food Vibrations"),
     spendsTurn: false,
@@ -725,7 +716,7 @@ const DailyTasks: GarboTask[] = [
     ready: () => get("_bittycar") !== "meatcar",
     completed: () => get("_bittycar") === "meatcar",
     do: () =>
-      withStash([$item`BittyCar MeatCar`], () =>
+      stash.with([$item`BittyCar MeatCar`], () =>
         use(1, $item`BittyCar MeatCar`),
       ),
     spendsTurn: false,
@@ -736,13 +727,14 @@ const DailyTasks: GarboTask[] = [
       get("_bittycar") !== "meatcar" && get("_bittycar") !== "soulcar",
     completed: () => get("_bittycar") === "soulcar",
     do: () =>
-      withStash([$item`BittyCar SoulCar`], () =>
+      stash.with([$item`BittyCar SoulCar`], () =>
         use(1, $item`BittyCar SoulCar`),
       ),
     spendsTurn: false,
   },
   {
     name: "Holiday Eldritch Attunement",
+    adventure: $location`Generic Summer Holiday Swimming!`,
     ready: () =>
       holiday().includes("Generic Summer Holiday") &&
       !have($effect`Eldritch Attunement`) &&
@@ -752,7 +744,7 @@ const DailyTasks: GarboTask[] = [
     do: () => adv1($location`Generic Summer Holiday Swimming!`),
     acquire: [{ item: $item`water wings` }],
     outfit: () =>
-      myInebriety() > inebrietyLimit() &&
+      !sober() &&
       have($item`Drunkula's wineglass`) &&
       canEquip($item`Drunkula's wineglass`)
         ? {
@@ -786,7 +778,7 @@ const DailyTasks: GarboTask[] = [
     completed: () => get("_questPartyFair") !== "unstarted",
     do: nepQuest,
     outfit: () =>
-      myInebriety() > inebrietyLimit() &&
+      !sober() &&
       have($item`Drunkula's wineglass`) &&
       canEquip($item`Drunkula's wineglass`)
         ? {
@@ -902,7 +894,7 @@ const DailyTasks: GarboTask[] = [
   },
 ];
 
-export const DailyQuest: Quest<GarboTask> = {
+export const DailyQuest: Quest<GarboTask, unknown> = {
   name: "Daily",
   tasks: DailyTasks,
 };

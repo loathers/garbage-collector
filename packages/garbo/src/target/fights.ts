@@ -2,12 +2,13 @@ import {
   abort,
   canAdventure,
   getClanLounge,
+  haveEffect,
   haveEquipped,
   isBanished,
   itemAmount,
+  lastMonster,
   Location,
   myAdventures,
-  myHash,
   myRain,
   print,
   runCombat,
@@ -38,6 +39,7 @@ import {
   have,
   HeavyRains,
   LegendarySealClubbingClub,
+  MonodentOfTheSea,
   MonsterProperty,
   NumericProperty,
   property,
@@ -45,6 +47,7 @@ import {
   SourceTerminal,
   sum,
   Witchess,
+  withChoice,
 } from "libram";
 
 import {
@@ -62,6 +65,7 @@ import {
   WISH_VALUE,
 } from "../lib";
 import {
+  resetSpinnerCache,
   timeSpinnerRefused,
   travelToRecentFight,
 } from "../resources/timeSpinner";
@@ -77,13 +81,13 @@ import {
 import { nextWeekFights } from "../resources/sealclub";
 import { acquire } from "../acquire";
 import { globalOptions } from "../config";
+import { FarmingStrategy } from "../farmingStrategy";
 
 import {
   changeLastAdvLocationTask,
   TargetFightConfigOptions as CopyTargetFightConfigOptions,
   RunOptions,
 } from "./lib";
-import { waveDireWarren } from "../resources/seadent";
 
 export class CopyTargetFight implements CopyTargetFightConfigOptions {
   name: string;
@@ -92,7 +96,6 @@ export class CopyTargetFight implements CopyTargetFightConfigOptions {
   execute: (options: RunOptions) => void;
   spec: OutfitSpec;
   draggable?: DraggableFight;
-  canInitializeWandererCounters: boolean;
   wrongEncounterName: boolean;
   gregariousReplace: boolean;
   location?: Location;
@@ -119,9 +122,6 @@ export class CopyTargetFight implements CopyTargetFightConfigOptions {
    *      .step(options.macro); // you should always include the macro passed in via options, as it may have special considerations for this fight
    *    withMacro(macro, () => useItem($item`screen capped monster`));
    *  },
-   *  {
-   *    canInitializeWandererCounts: false; // this copy cannot be used to start wanderer counters, since the combats are not adv.php
-   *  }
    * )
    */
   constructor(
@@ -142,8 +142,6 @@ export class CopyTargetFight implements CopyTargetFightConfigOptions {
     this.execute = execute;
     this.spec = options.spec ?? {};
     this.draggable = options.draggable;
-    this.canInitializeWandererCounters =
-      options.canInitializeWandererCounters ?? false;
     this.gregariousReplace = options.gregariousReplace ?? false;
     this.wrongEncounterName =
       options.wrongEncounterName ?? this.gregariousReplace;
@@ -559,6 +557,8 @@ const gregFights = (
       Macro.if_($monster`fluffy bunny`, runMacro).step(options.macro),
     );
 
+    resetSpinnerCache(lastMonster());
+
     if (
       get("lastEncounter") === $monster`fluffy bunny`.name &&
       bunnyIsBanished
@@ -570,7 +570,9 @@ const gregFights = (
         `Fluffy bunny is supposedly banished by ${bunnyBanish}, but this appears not to be the case; the most likely issue is that your ${fightsProp} preference is nonzero and should probably be zero.`,
       );
     }
-    waveDireWarren();
+    if (shouldWaveDireWarren()) {
+      MonodentOfTheSea.summonWave($location`The Dire Warren`);
+    }
   }
 
   const resourceIsOccupied = () =>
@@ -597,9 +599,6 @@ const gregFights = (
           }
         }
       },
-      {
-        canInitializeWandererCounters: true,
-      },
     ),
     new CopyTargetFight(
       `${name} (Set Up Crystal Ball)`,
@@ -618,7 +617,6 @@ const gregFights = (
         spec: {
           equip: $items`miniature crystal ball`.filter((item) => have(item)),
         },
-        canInitializeWandererCounters: true,
       },
     ),
   ];
@@ -706,7 +704,6 @@ const conditionalSources = [
     },
     {
       spec: { equip: $items`miniature crystal ball` },
-      canInitializeWandererCounters: true,
     },
   ),
   new CopyTargetFight(
@@ -836,7 +833,6 @@ const conditionalSources = [
       spec: { equip: $items`backup camera`, modes: { backupcamera: "meat" } },
       draggable: "backup",
       wrongEncounterName: true,
-      canInitializeWandererCounters: true,
     },
   ),
 ];
@@ -946,16 +942,10 @@ const emergencyChainStarters = [
         options.macro,
         () => {
           acquire(1, $item`pocket wish`, WISH_VALUE);
-          visitUrl(
-            `inv_use.php?pwd=${myHash()}&which=3&whichitem=9537`,
-            false,
-            true,
+          withChoice(1267, `1&wish=to fight a ${globalOptions.target}`, () =>
+            use($item`pocket wish`),
           );
-          visitUrl(
-            `choice.php?pwd&whichchoice=1267&option=1&wish=to fight a ${globalOptions.target} `,
-            true,
-            true,
-          );
+          // Combat wishes show a Fight! link instead of redirecting to combat.
           visitUrl("main.php", false);
           runCombat();
           globalOptions.askedAboutWish = false;
@@ -978,6 +968,16 @@ export const copyTargetSources = [
 export function copyTargetCount(): number {
   return sum(copyTargetSources, (source: CopyTargetFight) =>
     source.potential(),
+  );
+}
+
+export function shouldWaveDireWarren(): boolean {
+  return (
+    FarmingStrategy.isUnderwater() &&
+    MonodentOfTheSea.waveAvailable() &&
+    haveEffect($effect`Fishy`) > copyTargetCount() + 50 && // Let's be very careful
+    haveEffect($effect`Driving Waterproofly`) > copyTargetCount() + 50 && // If we're forced to use other underwater breathing this could be a net negative
+    get("lastAdventure") === $location`The Dire Warren`
   );
 }
 

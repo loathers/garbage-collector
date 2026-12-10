@@ -3523,6 +3523,27 @@ __metadata:
   languageName: node
   linkType: hard
 
+"data-of-loathing@npm:^4.3.2":
+  version: 4.3.2
+  resolution: "data-of-loathing@npm:4.3.2"
+  dependencies:
+    "@mikro-orm/core": ^7.0.14
+    "@mikro-orm/sql": ^7.0.14
+    "@sqlite.org/sqlite-wasm": ~3.51.2-build9
+    env-paths: ^4.0.0
+    kysely: ^0.28.17
+  peerDependencies:
+    vite: ">=5.0.0"
+    vite-plugin-node-polyfills: ^0.26.0
+  peerDependenciesMeta:
+    vite:
+      optional: true
+    vite-plugin-node-polyfills:
+      optional: true
+  checksum: 34e2299ccc3ffdb89bd0be40f6eb62b82f21a103013f276ec15c9d91a801d7e4eaf7a4d0cfd793859743741c6ad9460b3b84dbd457b5435d0c0452bef4fc3596
+  languageName: node
+  linkType: hard
+
 "debug@npm:4, debug@npm:^4.1.0, debug@npm:^4.3.1, debug@npm:^4.3.2, debug@npm:^4.3.3, debug@npm:^4.3.4":
   version: 4.3.4
   resolution: "debug@npm:4.3.4"
@@ -4419,7 +4440,10 @@ __metadata:
   resolution: "garbage-collector@workspace:."
   dependencies:
     "@eslint/js": ^9.39.2
+    "@types/node": ^22.4.1
     copyfiles: ^2.4.1
+    data-of-loathing: ^4.3.2
+    entities: ^7.0.0
     eslint: ^9.39.2
     husky: ^9.1.5
     prettier: ^3.3.3
@@ -4447,10 +4471,10 @@ __metadata:
     eslint: ^9.39.2
     eslint-config-garbo: "workspace:^"
     garbo-lib: "*"
-    grimoire-kolmafia: ^0.3.35
+    grimoire-kolmafia: ^0.3.36
     jiti: ^2.6.1
-    kolmafia: ^5.29250.0
-    libram: ^0.11.32
+    kolmafia: ^5.29376.0
+    libram: ^0.11.44
     lint-staged: ^15.2.9
     madge: ^8.0.0
     prettier: ^3.3.3
@@ -4466,15 +4490,15 @@ __metadata:
     eslint: ^9.39.2
     eslint-config-garbo: "workspace:^"
     jiti: ^2.6.1
-    kolmafia: ^5.29250.0
-    libram: ^0.11.32
+    kolmafia: ^5.29376.0
+    libram: ^0.11.44
     lint-staged: ^15.2.9
     madge: ^8.0.0
     prettier: ^3.3.3
     typescript: ^5.5.4
   peerDependencies:
     kolmafia: ^5.29250.0
-    libram: ^0.11.32
+    libram: ^0.11.42
   languageName: unknown
   linkType: soft
 
@@ -4520,10 +4544,10 @@ __metadata:
     eslint: ^9.39.2
     eslint-config-garbo: "workspace:^"
     garbo-lib: "workspace:*"
-    grimoire-kolmafia: ^0.3.35
+    grimoire-kolmafia: ^0.3.36
     jiti: ^2.6.1
-    kolmafia: ^5.29250.0
-    libram: ^0.11.32
+    kolmafia: ^5.29376.0
+    libram: ^0.11.44
     lint-staged: ^15.2.9
     madge: ^8.0.0
     prettier: ^3.3.3
@@ -4709,15 +4733,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"grimoire-kolmafia@npm:^0.3.35":
-  version: 0.3.35
-  resolution: "grimoire-kolmafia@npm:0.3.35"
+"grimoire-kolmafia@npm:^0.3.36":
+  version: 0.3.36
+  resolution: "grimoire-kolmafia@npm:0.3.36"
   dependencies:
     core-js: ^3.50.0
   peerDependencies:
     kolmafia: ^5.28100.0
     libram: ^0.11.0
-  checksum: 598f46088146a721a8885f2bea2368d99eba0a744dba769bdf78e66589cb01ac577f789a5afb5be267c5e7a8aa6f25ded1872c718e3c18f0f62a6b0474401610
+  checksum: cb41a1b663b32f91912347c68de32bf04f9c66dfeb2452c5753592c490a844bcbb87325f685c1223dbdcc0a125bc966c3c9cf22bb2cb03649d8992fd6f970a87
   languageName: node
   linkType: hard
 
@@ -5190,10 +5214,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"kolmafia@npm:^5.29250.0":
-  version: 5.29257.0
-  resolution: "kolmafia@npm:5.29257.0"
-  checksum: c6b449a80a8668ef2b607e7d7d4a0eb8fef1172cef26fbbed2e28ca864b7b8c475068cdcc812ff07888626da64fbfb3e5861538e689228591698d94bcb3884e6
+"kolmafia@npm:^5.29376.0":
+  version: 5.29376.0
+  resolution: "kolmafia@npm:5.29376.0"
+  checksum: ce865e88889bcf816314ebbab86ac5a23708784a3d341887286034223d6333bf4b55dd51cbce63b6d5300f4d98516153b7abf0ddef24f69fdad2024836ea6286
   languageName: node
   linkType: hard
 
@@ -5214,15 +5238,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"libram@npm:^0.11.32":
-  version: 0.11.32
-  resolution: "libram@npm:0.11.32"
+"libram@npm:^0.11.44":
+  version: 0.11.44
+  resolution: "libram@npm:0.11.44"
   dependencies:
     core-js: ^3.47.0
     entities: ^7.0.0
   peerDependencies:
     kolmafia: ^5.29250.0
-  checksum: daba5a34a4387af5f8cb108db604bc0349545d90167fd1d6b10a3fb93995b9c2017c7707d4baa7d76c0b6bff9b9fe11aec636bec5bba051471bb47ffcf4c2b35
+  checksum: 7a18ca5e0e1a66028b3321802f8c0fc182ab11f11209c9357bd0035376e5c493cca7b4702bef14c8f669ca5ad28097db8a3e303d080e02b1486b144691642409
   languageName: node
   linkType: hard
 

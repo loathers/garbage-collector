@@ -5,11 +5,9 @@ import {
   Effect,
   getWorkshed,
   haveEffect,
-  inebrietyLimit,
   itemAmount,
   mallPrice,
   myClass,
-  myInebriety,
   myLevel,
   numericModifier,
   use,
@@ -27,11 +25,8 @@ import {
   Mood,
   uneffect,
 } from "libram";
-import {
-  baseMeat as baseMeatFunc,
-  safeRestoreMpTarget,
-  setChoice,
-} from "./lib";
+import { setChoice, sober } from "./lib";
+import { safeRestoreMpTarget } from "./restore";
 import { usingPurse } from "./outfit/lib";
 import { effectValue } from "./potions";
 import { acquire } from "./acquire";
@@ -46,22 +41,23 @@ Mood.setDefaultOptions({
     $effects`Chorale of Companionship`,
     $effects`The Ballad of Richie Thingfinder`,
   ],
-  useNativeRestores: true,
 });
 
-export function meatMood(
+export function meatMood({
   urKels = false,
-  meat: undefined | number = undefined,
-): Mood {
-  const baseMeat = baseMeatFunc();
-  meat ||= baseMeat;
+  meat = FarmingStrategy.baseMeat(),
+  useNativeRestores = true,
+} = {}): Mood {
   // Reserve the amount of MP we try to restore before each fight.
-  const mood = new Mood({ reserveMp: safeRestoreMpTarget() });
+  const mood = new Mood({
+    reserveMp: safeRestoreMpTarget(),
+    useNativeRestores,
+  });
 
-  mood.potion($item`resolution: be wealthier`, 0.3 * baseMeat);
+  mood.potion($item`resolution: be wealthier`, 0.3 * meat);
   mood.potion($item`resolution: be happier`, 0.15 * 0.45 * 0.8 * 200);
 
-  const flaskValue = usingPurse() ? 0.3 * baseMeat : 5;
+  const flaskValue = usingPurse() ? 0.3 * meat : 5;
   mood.potion($item`Flaskfull of Hollow`, flaskValue);
 
   mood.skill($skill`Blood Bond`);
@@ -82,7 +78,7 @@ export function meatMood(
   mood.skill($skill`The Spirit of Taking`);
 
   if (FarmingStrategy.location === $location`Barf Mountain`) {
-    mood.potion($item`How to Avoid Scams`, 3 * baseMeat);
+    mood.potion($item`How to Avoid Scams`, 3 * meat);
   }
 
   if (FarmingStrategy.location.recommendedStat <= 300) {
@@ -100,7 +96,7 @@ export function meatMood(
     mood.skill($skill`Ghostly Shell`);
     mood.skill($skill`Shield of the Pastalord`);
 
-    if (myInebriety() > inebrietyLimit()) {
+    if (!sober()) {
       mood.skill($skill`Get Big`);
       mood.skill($skill`Song of Bravado`);
       mood.skill($skill`Rage of the Reindeer`);
@@ -184,7 +180,7 @@ export function meatMood(
         numericModifier($effect`Blessing of your favorite Bird`, "Item Drop") >
           0)
     ) {
-      useSkill($skill`Visit your Favorite Bird`);
+      useSkill(1, $skill`Visit your Favorite Bird`);
     }
 
     if (
@@ -206,7 +202,7 @@ export function meatMood(
     ) &&
     !get("_incredibleSelfEsteemCast")
   ) {
-    useSkill($skill`Incredible Self-Esteem`);
+    useSkill(1, $skill`Incredible Self-Esteem`);
   }
 
   if (!get("_alliedRadioWildsunBoon") && wildsunBoonWorthIt()) {

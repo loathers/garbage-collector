@@ -52,6 +52,7 @@ import {
   getTodaysHolidayWanderers,
   have,
   HeavyRains,
+  MonodentOfTheSea,
   SongBoom,
   SourceTerminal,
   StrictMacro,
@@ -76,14 +77,7 @@ import { FarmingStrategy } from "./farmingStrategy";
 import { BanishMethod } from "./resources/banish";
 
 export function shouldRedigitize(): boolean {
-  if (!SourceTerminal.have() || !SourceTerminal.canDigitize()) return false;
-  const digitizesRemaining = SourceTerminal.getDigitizeUsesRemaining();
-  const digitizeChunks = 1 + digitizesRemaining;
-  const monsterCount = SourceTerminal.getDigitizeMonsterCount() + 1;
-  // triangular number * 10 - 3
-  const digitizeAdventuresUsed = monsterCount * (monsterCount + 1) * 5 - 3;
-  // Redigitize if we've spent too many turns in this "chunk" of our digitize day
-  return estimatedGarboTurns() / digitizeChunks < digitizeAdventuresUsed;
+  return SourceTerminal.shouldRedigitize(estimatedGarboTurns());
 }
 
 export function shouldAffirmationHate(): boolean {
@@ -924,13 +918,25 @@ export class Macro extends StrictMacro {
   }
 
   duplicate(): Macro {
-    return this.externalIf(
-      haveEquipped($item`pro skateboard`) && !get("_epicMcTwistUsed"),
-      Macro.trySkill($skill`Do an epic McTwist!`),
-    ).externalIf(
-      SourceTerminal.have() && SourceTerminal.duplicateUsesRemaining() > 0,
-      Macro.trySkill($skill`Duplicate`),
-    );
+    const twist =
+      haveEquipped($item`pro skateboard`) && !get("_epicMcTwistUsed");
+    const duplicate =
+      SourceTerminal.have() && SourceTerminal.duplicateUsesRemaining() > 0;
+    if (!twist && !duplicate) return this;
+
+    // Set up a multi-round stun to protect setup rounds:
+    // Shadow Noodles does this for all classes;
+    // Entangling Noodles only does if Pastamancer
+    const stun =
+      myClass() === $class`Pastamancer` && have($skill`Entangling Noodles`)
+        ? $skill`Entangling Noodles`
+        : $skill`Shadow Noodles`;
+    const sufficientMP =
+      myMp() >= mpCost(stun) + (duplicate ? mpCost($skill`Duplicate`) : 0);
+
+    return this.externalIf(have(stun) && sufficientMP, Macro.trySkill(stun))
+      .externalIf(twist, Macro.trySkill($skill`Do an epic McTwist!`))
+      .externalIf(duplicate, Macro.trySkill($skill`Duplicate`));
   }
 
   static duplicate(): Macro {
@@ -943,7 +949,7 @@ export class Macro extends StrictMacro {
         haveEquipped($item`blood cubic zirconia`), // Assume if we have both equipped, we mean to refracted feesh
       Macro.if_(
         "!monsterphylum Fish",
-        Macro.trySkill($skill`Sea *dent: Talk to Some Fish`),
+        Macro.trySkill(MonodentOfTheSea.skills.TalkToSomeFish),
       ),
     ).externalIf(
       haveEquipped($item`blood cubic zirconia`) && safeRefractedCasts() > 0,
@@ -956,7 +962,7 @@ export class Macro extends StrictMacro {
   }
 
   farmingBanish(banish: BanishMethod | null): Macro {
-    if (!banish || !FarmingStrategy.banishMonsters.length) return this;
+    if (!banish) return this;
     return this.if_(FarmingStrategy.banishMonsters, banish.macro);
   }
 

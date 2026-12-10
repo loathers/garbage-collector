@@ -6,7 +6,6 @@ import {
   floor,
   getWorkshed,
   haveEquipped,
-  Location,
   mallPrice,
   myAscensions,
   myLightning,
@@ -21,6 +20,7 @@ import {
   $familiar,
   $item,
   $items,
+  $monster,
   $path,
   $skill,
   AprilingBandHelmet,
@@ -37,9 +37,9 @@ import { Macro } from "../combat";
 import { GarboStrategy } from "../combatStrategy";
 import { globalOptions } from "../config";
 import { garboValue } from "../garboValue";
-import { freeFightOutfit } from "../outfit/free";
+import { freeFightOutfit, FreeFightOutfitMenuOptions } from "../outfit/free";
 import { GarboTask } from "./engine";
-import { GarboFreeFightTask } from "./freeFight";
+import { GarboFreeFightTask } from "./freeFight/lib";
 import { sandwormFamiliar } from "../familiar/sandwormFamiliar";
 import { sober } from "../lib";
 import { safeSweatBulletCasts } from "../resources/bloodCubicZirconia";
@@ -84,11 +84,16 @@ function sandwormSpec(spec: OutfitSpec = {}): OutfitSpec {
   return outfit.spec();
 }
 
-function sandwormOutfit(spec: OutfitSpec = {}): Outfit {
-  return freeFightOutfit(sandwormSpec(spec), Location.none);
+function sandwormOutfit(
+  spec: OutfitSpec = {},
+  options: FreeFightOutfitMenuOptions = {},
+): Outfit {
+  return freeFightOutfit(sandwormSpec(spec), $monster`giant sandworm`, options);
 }
 
 const DEFAULT_SANDWORM_TASK = {
+  adventure: $monster`giant sandworm`,
+  mapSafe: true,
   combat: new GarboStrategy(() => Macro.abort()),
   prepare: () => {
     if (!have($item`drum machine`, expectedFreeGiantSandwormQuestFights())) {
@@ -123,6 +128,8 @@ function sandwormTask(
 }
 
 const NON_SANDWORM_TASK = {
+  adventure: $monster.none,
+  mapSafe: true,
   combat: new GarboStrategy(() => Macro.abort()),
   outfit: () => new Outfit(),
   spendsTurn: false,
@@ -131,7 +138,10 @@ const NON_SANDWORM_TASK = {
 };
 
 function nonSandwormTask(
-  fragment: Omit<GarboFreeFightTask, keyof typeof NON_SANDWORM_TASK> &
+  fragment: Omit<
+    Extract<GarboFreeFightTask, { do: unknown }>,
+    keyof typeof NON_SANDWORM_TASK
+  > &
     Partial<Pick<GarboFreeFightTask, keyof typeof NON_SANDWORM_TASK>>,
 ) {
   const fullTask = { ...NON_SANDWORM_TASK, ...fragment };
@@ -142,7 +152,7 @@ const sandwormMacro = () => Macro.trySingAlong().tryHaveSkill($skill`Otoscope`);
 
 type SandwormTask = Parameters<typeof sandwormTask>[0];
 
-const SANDWORM_TASK_DEFINITIONS: readonly SandwormTask[] = [
+const SANDWORM_TASK_DEFINITIONS = [
   {
     name: $skill`Chest X-Ray`.name,
     ready: () => drumMachineWorthIt() && have($item`Lil' Doctor™ bag`),
@@ -235,6 +245,7 @@ const SANDWORM_TASK_DEFINITIONS: readonly SandwormTask[] = [
     combat: new GarboStrategy(() =>
       sandwormMacro().trySkill($skill`Free-For-All`),
     ),
+    outfit: () => sandwormOutfit({}, { everythingLooks: true }),
     combatCount: () => (!have($effect`Everything Looks Red`) ? 1 : 0),
   },
   {
@@ -249,6 +260,21 @@ const SANDWORM_TASK_DEFINITIONS: readonly SandwormTask[] = [
         ? clamp(13 - get("_shadowBricksUsed"), 0, 13)
         : 0,
     acquire: () => [{ item: $item`shadow brick`, price: drumMachineROI() }],
+  },
+  {
+    name: $item`partial tombstone`.name,
+    ready: () => drumMachineROI() > mallPrice($item`partial tombstone`),
+    completed: () => get("_partialTombstonesUsed") >= 11,
+    combat: new GarboStrategy(() =>
+      sandwormMacro().tryItem($item`partial tombstone`),
+    ),
+    combatCount: () =>
+      drumMachineROI() > mallPrice($item`partial tombstone`)
+        ? clamp(11 - get("_partialTombstonesUsed"), 0, 11)
+        : 0,
+    acquire: () => [
+      { item: $item`partial tombstone`, price: drumMachineROI() },
+    ],
   },
   {
     name: $skill`BCZ: Sweat Bullets`.name,
@@ -283,10 +309,11 @@ const SANDWORM_TASK_DEFINITIONS: readonly SandwormTask[] = [
                 modes: { parka: "dilophosaur" },
               }
             : {},
+        { everythingLooks: true },
       ),
     combatCount: () => (!have($effect`Everything Looks Yellow`) ? 1 : 0),
   },
-] as const;
+] as const satisfies readonly SandwormTask[];
 
 const SandwormTasks: GarboFreeFightTask[] = [
   ...[
@@ -382,7 +409,7 @@ function drumMachineWorthIt(): boolean {
   return drumMachineROI() > 0;
 }
 
-export const FreeGiantSandwormQuest: Quest<GarboTask<void>, unknown> = {
+export const FreeGiantSandwormQuest: Quest<GarboTask, unknown> = {
   name: "Free Giant Sandworm",
   tasks: SandwormTasks,
   ready: () => sober() && hasWorms(),

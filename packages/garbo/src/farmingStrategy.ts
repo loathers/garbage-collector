@@ -1,22 +1,22 @@
 import { OutfitSpec } from "grimoire-kolmafia";
 import {
+  canAdventure,
   Effect,
+  effectFact,
   equippedItem,
   getMonsters,
   isBanished,
-  itemDropsArray,
   itemType,
   Location,
   mallPrice,
   Monster,
   myBuffedstat,
-  print,
+  Phylum,
 } from "kolmafia";
 import { GarboStrategy } from "./combatStrategy";
 import {
   $effect,
   $effects,
-  $familiar,
   $item,
   $items,
   $location,
@@ -39,6 +39,8 @@ import { FarmingMethod, globalOptions } from "./config";
 import { completeBarfQuest } from "./resources/realm";
 import { FarmingContext } from "./tasks/context";
 import { garboValue } from "./garboValue";
+import { expectedItemDropValue, songboomMeat } from "./lib";
+import { haveEnoughBanishes } from "./resources/banish";
 
 export function averageRedTaffyValue(): number {
   return sum(
@@ -59,6 +61,23 @@ const garbageTourists = 1 + olfactionCopies + gallapagosCopies,
 const barfTourists = garbageTourists + touristFamilies + angryTourists;
 export const garbageTouristRatio = garbageTourists / barfTourists;
 const touristFamilyRatio = touristFamilies / barfTourists;
+
+// Uses the same olfaction/mating code as the barf NC
+// TODO: Make a queue-aware predictor in libram or expose it in mafia somehow
+export function expectedBarfMonsterRates(
+  target: Monster,
+): Map<Monster, number> {
+  return new Map(
+    $monsters`angry tourist, garbage tourist, horrible tourist family`.map(
+      (monster) => [
+        monster,
+        (1 + (monster === target ? olfactionCopies + gallapagosCopies : 0)) /
+          barfTourists,
+      ],
+    ),
+  );
+}
+
 // 30 tourists till NC, with families counting as 3
 // Estimate number of turns till the counter hits 27
 // then estimate the expected number of turns required to hit a counter of >= 30
@@ -67,12 +86,13 @@ interface FarmingStrategyOptions {
   stasisRounds: number;
   asdonEffect: Effect;
   ensureBarfAccess: boolean;
-  baseMeat: number;
+  meatDrop: number;
   location: Location;
   targetMonster: Delayed<Monster>;
   shouldOlfact: boolean;
   combat: (context: FarmingContext) => Macro;
-
+  // These all need a default
+  available?: Delayed<boolean>;
   outfit?: (context: FarmingContext) => OutfitSpec;
   ncTurns?: Delayed<number>;
   bonusEffects?: Effect[];
@@ -91,6 +111,7 @@ const DEFAULT_OPTIONS: Readonly<{
   banishMonsters: [] as Monster[],
   ncTurns: Infinity,
   post: () => {},
+  available: true,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   outfit: (_context: FarmingContext): OutfitSpec => ({}),
 } as const;
@@ -99,15 +120,38 @@ const DEFAULT_OPTIONS: Readonly<{
 interface FarmingStrategySkeleton extends Required<FarmingStrategyOptions> {}
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class FarmingStrategySkeleton {
+  isAvailable(): boolean {
+    return undelay(this.available) && haveEnoughBanishes(this.banishMonsters);
+  }
+
   isUnderwater(): boolean {
     return this.location.environment === "underwater";
   }
+
   accountForNC(): boolean {
     return this.ncTurns !== Infinity;
   }
 
+  baseMeat(): number {
+    return this.meatDrop + songboomMeat();
+  }
+
+  primaryMonster(): Monster {
+    return undelay(this.targetMonster);
+  }
+
   olfactMonster(): Monster | null {
     return this.shouldOlfact ? undelay(this.targetMonster) : null;
+  }
+
+  singlePhylumInZone(): Phylum | null {
+    const monsters = this.monsters().filter(
+      (m) => !this.banishMonsters.includes(m),
+    );
+
+    const phyla = new Set(monsters.map((m) => m.phylum));
+
+    return phyla.size === 1 ? monsters[0].phylum : null;
   }
 
   monsters(): Monster[] {
@@ -124,19 +168,15 @@ class FarmingStrategySkeleton {
   }
 
   itemDropValue(): number {
-    return (
-      sum(
-        [...adventureTargetToWeightedMap(this.location).entries()],
-        ([monster, monsterWeight]) =>
-          monsterWeight *
-          sum(
-            itemDropsArray(monster),
-            ({ drop, rate }) =>
-              // One 100 because % the other because % improvement
-              (rate / 100) * garboValue(drop),
-          ),
-      ) / 100
+    return sum(
+      [...adventureTargetToWeightedMap(this.location).entries()],
+      ([monster, monsterWeight]) =>
+        monsterWeight * expectedItemDropValue(monster),
     );
+  }
+
+  meatDropValue(): number {
+    return this.baseMeat() / 100;
   }
 
   valuableModifiers(): NumericModifier[] {
@@ -161,38 +201,25 @@ class FarmingStrategySkeleton {
   }
 }
 
-export const FarmingStrategy = new Proxy(new FarmingStrategySkeleton(), {
-  get: (target, prop, receiver) => {
-    if (
-      Object.prototype.hasOwnProperty.call(
-        FarmingStrategySkeleton.prototype,
-        prop,
-      )
-    ) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const method = (FarmingStrategySkeleton.prototype as any)[prop];
-      method.bind(receiver);
-    }
-
-    const strategyOptions = currentStrategy();
-
-    const stringProp = String(prop);
-    if (stringProp in strategyOptions) {
-      return strategyOptions[stringProp as keyof FarmingStrategyOptions];
-    }
-    if (stringProp in DEFAULT_OPTIONS) {
-      return DEFAULT_OPTIONS[stringProp as keyof typeof DEFAULT_OPTIONS];
-    }
-    // Fallback to standard target resolution
-    return Reflect.get(target, prop, receiver);
+export const FarmingStrategy: Readonly<FarmingStrategySkeleton> = new Proxy(
+  new FarmingStrategySkeleton(),
+  {
+    get: (target, prop) => {
+      const strategyOptions = currentStrategy();
+      // Rhino 1.9.1 ignores receivers; class getters cannot read proxied options.
+      return Reflect.get(prop in target ? target : strategyOptions, prop);
+    },
+    set: () => {
+      throw new TypeError("FarmingStrategy is read-only");
+    },
   },
-});
+);
 
 const BARF_MOUNTAIN: FarmingStrategyOptions = {
   stasisRounds: 20,
   asdonEffect: $effect`Driving Observantly`,
   ensureBarfAccess: true,
-  baseMeat: 250,
+  meatDrop: 250,
   ncTurns: () =>
     (27 * barfTourists) /
       (garbageTourists + angryTourists + 3 * touristFamilies) +
@@ -202,8 +229,7 @@ const BARF_MOUNTAIN: FarmingStrategyOptions = {
   location: $location`Barf Mountain`,
   bonusEffects: $effects`How to Scam Tourists`,
   targetMonster: () =>
-    have($familiar`Skeleton of Crimbo Past`) &&
-    get("_knuckleboneDrops", 0) < 100
+    globalOptions.targetAngryTourists && get("_knuckleboneDrops", 0) < 100
       ? $monster`angry tourist`
       : $monster`garbage tourist`,
   shouldOlfact: true,
@@ -219,25 +245,22 @@ const BARF_MOUNTAIN: FarmingStrategyOptions = {
   post: completeBarfQuest,
 };
 
+const banishOutfit: FarmingStrategyOptions["outfit"] = ({ banish }) =>
+  banish?.equip ? { equip: [banish.equip] } : {};
+
 const THE_CORAL_CORRAL: FarmingStrategyOptions = {
   stasisRounds: 5,
   asdonEffect: $effect`Driving Waterproofly`,
   ensureBarfAccess: false,
-  baseMeat: 300,
+  meatDrop: 300,
   location: $location`The Coral Corral`,
   banishMonsters: $monsters`Mer-kin rustler, sea cowboy`,
   targetMonster: $monster`sea cow`,
   shouldOlfact: false,
-
-  outfit: ({ banish }) => {
-    const banishItem = banish?.equip;
-    if (banishItem) {
-      print(`Planning to banish equipping ${banishItem?.name}`);
-    }
-
-    return banishItem ? { equip: [banishItem] } : {};
-  },
-
+  available:
+    effectFact($monster`sea cow`) === $effect`Fishy` &&
+    (!get("seahorseName") || get("lassoTrainingCount") >= 20),
+  outfit: banishOutfit,
   combat: ({ banish }) =>
     Macro.externalIf(
       !get("seahorseName"),
@@ -262,13 +285,70 @@ const THE_CORAL_CORRAL: FarmingStrategyOptions = {
       .meatKill(),
 };
 
-function currentStrategy(): FarmingStrategyOptions {
-  switch (globalOptions.prefs.farmingMethod) {
-    case FarmingMethod.THE_CORAL_CORRAL:
-      return THE_CORAL_CORRAL;
+const THE_MARINARA_TRENCH: FarmingStrategyOptions = {
+  stasisRounds: 5,
+  asdonEffect: $effect`Driving Waterproofly`,
+  ensureBarfAccess: false,
+  meatDrop: 300,
+  location: $location`The Marinara Trench`,
+  banishMonsters: $monsters`diving belle, fisherfish, Mer-kin diver`,
+  targetMonster: $monster`giant squid`,
+  shouldOlfact: false,
+  available: effectFact($monster`giant squid`) === $effect`Fishy`,
+  outfit: banishOutfit,
+  combat: ({ banish }) =>
+    Macro.farmingBanish(banish)
+      .externalIf(
+        myBuffedstat($stat`Moxie`) < $monster`giant squid`.baseAttack + 10 ||
+          (have($skill`Hero of the Half-Shell`) &&
+            itemType(equippedItem($slot`offhand`)) === "shield" &&
+            myBuffedstat($stat`Muscle`) <
+              $monster`giant squid`.baseAttack + 10),
+        Macro.delevel(),
+      )
+      .externalIf(redTaffyWorth(), Macro.tryItem($item`pulled red taffy`))
+      .meatKill(),
+};
 
-    case FarmingMethod.BARF_MOUNTAIN:
-    default:
-      return BARF_MOUNTAIN;
+const MOB_PENGUIN_CAPO: FarmingStrategyOptions = {
+  stasisRounds: 20,
+  asdonEffect: $effect`Driving Observantly`,
+  ensureBarfAccess: false,
+  meatDrop: 200,
+  location: $location`The Copperhead Club`,
+  banishMonsters: $monsters`Copperhead Club bartender, fan dancer, ninja dressed as a waiter, waiter dressed as a ninja`,
+  targetMonster: $monster`Mob Penguin Capo`,
+  shouldOlfact: false,
+  available: canAdventure($location`The Copperhead Club`),
+  outfit: banishOutfit,
+  combat: ({ banish }) => Macro.farmingBanish(banish).meatKill(),
+};
+
+let cachedStrategy: Required<FarmingStrategyOptions> | undefined;
+function currentStrategy(): Required<FarmingStrategyOptions> {
+  if (!globalOptions.argsFilled) {
+    throw new Error("FarmingStrategy accessed before Args.fill completed");
   }
+  if (!cachedStrategy) {
+    let strategyOptions: FarmingStrategyOptions;
+    switch (globalOptions.prefs.farmingMethod) {
+      case FarmingMethod.THE_CORAL_CORRAL:
+        strategyOptions = THE_CORAL_CORRAL;
+        break;
+
+      case FarmingMethod.THE_MARINARA_TRENCH:
+        strategyOptions = THE_MARINARA_TRENCH;
+        break;
+
+      case FarmingMethod.MOB_PENGUIN_CAPO:
+        strategyOptions = MOB_PENGUIN_CAPO;
+        break;
+
+      case FarmingMethod.BARF_MOUNTAIN:
+      default:
+        strategyOptions = BARF_MOUNTAIN;
+    }
+    cachedStrategy = { ...DEFAULT_OPTIONS, ...strategyOptions };
+  }
+  return cachedStrategy;
 }
