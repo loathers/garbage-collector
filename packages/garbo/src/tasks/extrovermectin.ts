@@ -17,6 +17,7 @@ import {
   get,
   getBanishedMonsters,
   have,
+  MonodentOfTheSea,
   Requirement,
 } from "libram";
 import { GarboTask } from "./engine";
@@ -48,6 +49,7 @@ import {
   sniffCrateRequirement,
   sniffCrateRun,
 } from "../resources/extrovermectin";
+import { shouldWaveDireWarren } from "../target/fights";
 
 const crate = $monster`crate`;
 
@@ -270,6 +272,16 @@ export const ExtrovermectinSetup: Quest<GarboTask, unknown> = {
       },
       spendsTurn: () => getBunnyBanish().spendsTurn ?? false,
       limit: { tries: 5 },
+    },
+    {
+      name: "Wave Dire Warren",
+      ready: shouldWaveDireWarren,
+      completed: () => !MonodentOfTheSea.waveAvailable(),
+      do: () => {
+        MonodentOfTheSea.summonWave($location`The Dire Warren`);
+      },
+      spendsTurn: false,
+      limit: { skip: 1 },
     },
   ],
 };

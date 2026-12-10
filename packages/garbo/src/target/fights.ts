@@ -2,6 +2,7 @@ import {
   abort,
   canAdventure,
   getClanLounge,
+  haveEffect,
   haveEquipped,
   isBanished,
   itemAmount,
@@ -38,6 +39,7 @@ import {
   have,
   HeavyRains,
   LegendarySealClubbingClub,
+  MonodentOfTheSea,
   MonsterProperty,
   NumericProperty,
   property,
@@ -79,6 +81,7 @@ import {
 import { nextWeekFights } from "../resources/sealclub";
 import { acquire } from "../acquire";
 import { globalOptions } from "../config";
+import { FarmingStrategy } from "../farmingStrategy";
 
 import {
   changeLastAdvLocationTask,
@@ -567,6 +570,9 @@ const gregFights = (
         `Fluffy bunny is supposedly banished by ${bunnyBanish}, but this appears not to be the case; the most likely issue is that your ${fightsProp} preference is nonzero and should probably be zero.`,
       );
     }
+    if (shouldWaveDireWarren()) {
+      MonodentOfTheSea.summonWave($location`The Dire Warren`);
+    }
   }
 
   const resourceIsOccupied = () =>
@@ -962,6 +968,16 @@ export const copyTargetSources = [
 export function copyTargetCount(): number {
   return sum(copyTargetSources, (source: CopyTargetFight) =>
     source.potential(),
+  );
+}
+
+export function shouldWaveDireWarren(): boolean {
+  return (
+    FarmingStrategy.isUnderwater() &&
+    MonodentOfTheSea.waveAvailable() &&
+    haveEffect($effect`Fishy`) > copyTargetCount() + 50 && // Let's be very careful
+    haveEffect($effect`Driving Waterproofly`) > copyTargetCount() + 50 && // If we're forced to use other underwater breathing this could be a net negative
+    get("lastAdventure") === $location`The Dire Warren`
   );
 }
 
