@@ -38,6 +38,7 @@ import {
 import { mimicExperienceNeeded } from "../resources/chestMimic";
 import { stillsuitBonus } from "../resources/stillsuit";
 import { globalOptions } from "../config";
+import { canOpenRedPresent } from "../familiar/lib";
 import { experienceChargingValue } from "../familiar/experienceFamiliars";
 import { shouldAvoidTemporaryCupidBowSwap } from "../familiar/toyCupidBowValue";
 
@@ -130,6 +131,11 @@ export function freeFightOutfit(
       outfit,
     ),
   );
+
+  // Opening a big red present grants Everything Looks Red
+  if (outfit.familiar === $familiar`Crimbo Shrub` && canOpenRedPresent()) {
+    outfit.equip($item`black sunglasses`);
+  }
   const mode =
     location === $location`The Deep Machine Tunnels`
       ? BonusEquipMode.DMT
