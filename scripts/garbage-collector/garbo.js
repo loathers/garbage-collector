@@ -20575,7 +20575,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"95a0db4aafceacf521eb3c36eef9d7f6df2b0b48"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"c44936fd250997ef9bdb5274c977f1320a635530"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
@@ -29729,6 +29729,9 @@ function numberology() {
     ready: () => Object.keys(kolmafia.reverseNumberology()).includes("69"),
     completed: () => get$2("_universeCalculated") >= get$2("skillLevel144"),
     do: () => kolmafia.cliExecute("numberology 69"),
+    limit: {
+      skip: get$2("skillLevel144") * 2
+    },
     available: () => get$2("_universeCalculated") < get$2("skillLevel144")
   };
 }
