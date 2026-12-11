@@ -222,6 +222,7 @@ function numberology(): GarboPostTask {
     ready: () => Object.keys(reverseNumberology()).includes("69"),
     completed: () => get("_universeCalculated") >= get("skillLevel144"),
     do: () => cliExecute("numberology 69"),
+    limit: { skip: get("skillLevel144") * 2 },
     available: () => get("_universeCalculated") < get("skillLevel144"),
   };
 }
