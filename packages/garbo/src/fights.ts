@@ -74,7 +74,7 @@ import {
   SourceTerminal,
   undelay,
 } from "libram";
-import { WanderDetails } from "garbo-lib";
+import { underwater, WanderDetails } from "garbo-lib";
 
 import { stash } from "./stash";
 import { garboAdventure, garboAdventureAuto, Macro, withMacro } from "./combat";
@@ -433,9 +433,7 @@ export function dailyFights(): void {
       }
 
       const location = new TargetFightRunOptions(nextFight).location;
-      const underwater = location.environment === "underwater";
-
-      const famSpec = familiarSpec(underwater, nextFight);
+      const famSpec = familiarSpec(underwater(location), nextFight);
 
       setLocation(location);
       meatTargetOutfit({ ...nextFight.spec, ...famSpec }, location).dress();

@@ -34,6 +34,7 @@ import {
   Requirement,
   undelay,
 } from "libram";
+import { underwater } from "garbo-lib";
 import { acquire } from "../acquire";
 import { globalOptions } from "../config";
 import { familiarCanBreathe } from "../familiar/familiarHelpers";
@@ -226,7 +227,7 @@ export function familiarSlotNeededForBreathing(
   location: Location,
   familiar?: Familiar,
 ): boolean {
-  return location.environment === "underwater" && !familiarCanBreathe(familiar);
+  return underwater(location) && !familiarCanBreathe(familiar);
 }
 
 export function toSpec(source?: ActionSource | Requirement): OutfitSpec {

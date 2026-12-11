@@ -6,6 +6,7 @@ import {
   canAdventureOrUnlock,
   getAvailableUltraRareZones,
   hasNameCollision,
+  underwater,
   WandererTarget,
 } from "./wanderer/lib";
 
@@ -17,6 +18,7 @@ export {
   canAdventureOrUnlock,
   getAvailableUltraRareZones,
   hasNameCollision,
+  underwater,
 };
 export type { WandererFactory } from "./wanderer/lib";
 export type { ValueFunctions, WanderOptions, DraggableFight, WanderDetails };

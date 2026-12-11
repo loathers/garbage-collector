@@ -29,6 +29,7 @@ import {
   GingerBread,
   have,
   haveInCampground,
+  MonodentOfTheSea,
   NumericProperty,
   QuestProperty,
   QuestState,
@@ -136,7 +137,10 @@ export const UnlockableZones: UnlockableZone[] = [
 ];
 
 export function underwater(location: Location): boolean {
-  return location.environment === "underwater";
+  return (
+    location.environment === "underwater" ||
+    MonodentOfTheSea.waveZone()?.id === location.id
+  );
 }
 const ILLEGAL_PARENTS = [
   "Clan Basement",
