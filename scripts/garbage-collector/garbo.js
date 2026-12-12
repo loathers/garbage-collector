@@ -18937,7 +18937,8 @@ var UnlockableZones = [{
   noInv: true
 }];
 function underwater(location) {
-  return location.environment === "underwater";
+  var _MonodentOfTheSea$wav;
+  return location.environment === "underwater" || ((_MonodentOfTheSea$wav = waveZone()) === null || _MonodentOfTheSea$wav === void 0 ? void 0 : _MonodentOfTheSea$wav.id) === location.id;
 }
 var ILLEGAL_PARENTS = ["Clan Basement", "Psychoses", "PirateRealm", "A Monorail Station", "Memories"];
 var ILLEGAL_ZONES = ["The Drip", "Suburbs", "The Mer-Kin Deepcity"];
@@ -20575,7 +20576,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"c44936fd250997ef9bdb5274c977f1320a635530"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"6c40ad2c008b0a87c4b0c7a34a04735cd27919f0"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
@@ -22193,7 +22194,7 @@ function useUPCsIfNeeded(_ref) {
 var waterBreathingEquipment = $items`The Crown of Ed the Undying, aerated diving helmet, crappy Mer-kin mask, Mer-kin gladiator mask, Mer-kin scholar mask, old SCUBA tank`;
 var familiarWaterBreathingEquipment = $items`das boot, little bitty bathysphere`;
 function familiarSlotNeededForBreathing(location, familiar) {
-  return location.environment === "underwater" && !familiarCanBreathe(familiar);
+  return underwater(location) && !familiarCanBreathe(familiar);
 }
 function toSpec(source) {
   if (!source) return {};
@@ -27195,8 +27196,7 @@ function meatTargetOutfit(spec, adventureArgument) {
     outfit.equip($item`black sunglasses`);
   }
   var bjornChoice = chooseBjorn(targetingMeat() ? BonusEquipMode.MEAT_TARGET : BonusEquipMode.FREE, outfit.familiar);
-  var underwater = (location === null || location === void 0 ? void 0 : location.environment) === "underwater";
-  if (underwater) {
+  if (underwater(location)) {
     // The bjornalike is force-equipped below, so claim the hat or back slot for breathing gear first
     if (!getActiveEffects().some(e => kolmafia.booleanModifier(e, "Adventure Underwater"))) {
       outfit.equipFirst(waterBreathingEquipment);
@@ -28186,7 +28186,7 @@ function freeFightOutfit() {
     if (wanderTarget.useFeesh) outfit.equip($item`Monodent of the Sea`);
   }
   if (options.everythingLooks) outfit.equip($item`black sunglasses`);
-  if (location.environment === "underwater") outfit.modifier.push("+sea");
+  if (underwater(location)) outfit.modifier.push("+sea");
   if (((_MonodentOfTheSea$wav = waveZone()) === null || _MonodentOfTheSea$wav === void 0 ? void 0 : _MonodentOfTheSea$wav.id) === location.id && !have$R($effect`Fishy`)) {
     outfit.equip($item`Monodent of the Sea`);
   }
@@ -32039,8 +32039,7 @@ function dailyFights() {
         if (_weWantToSaberCrates) saberCrateIfSafe();
       }
       var location = new TargetFightRunOptions(nextFight).location;
-      var underwater = location.environment === "underwater";
-      var famSpec = familiarSpec(underwater, nextFight);
+      var famSpec = familiarSpec(underwater(location), nextFight);
       kolmafia.setLocation(location);
       meatTargetOutfit(_objectSpread2(_objectSpread2({}, nextFight.spec), famSpec), location).dress();
       runTargetFight(nextFight, {
