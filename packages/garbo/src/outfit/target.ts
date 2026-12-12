@@ -11,6 +11,7 @@ import {
   Guzzlr,
   have,
 } from "libram";
+import { underwater } from "garbo-lib";
 import { freeFightFamiliar } from "../familiar/freeFightFamiliar";
 import { canOpenRedPresent, tuneSnapper } from "../familiar/lib";
 import { meatFamiliar, underwaterMeatFamiliar } from "../familiar/meatFamiliar";
@@ -123,8 +124,7 @@ export function meatTargetOutfit(
     outfit.familiar,
   );
 
-  const underwater = location?.environment === "underwater";
-  if (underwater) {
+  if (underwater(location)) {
     // The bjornalike is force-equipped below, so claim the hat or back slot for breathing gear first
     if (
       !getActiveEffects().some((e) =>

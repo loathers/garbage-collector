@@ -15,6 +15,7 @@ import {
   SourceTerminal,
   undelay,
 } from "libram";
+import { underwater } from "garbo-lib";
 
 import {
   FamiliarMenuOptions,
@@ -110,7 +111,7 @@ export function freeFightOutfit(
 
   if (options.everythingLooks) outfit.equip($item`black sunglasses`);
 
-  if (location.environment === "underwater") outfit.modifier.push("+sea");
+  if (underwater(location)) outfit.modifier.push("+sea");
   if (
     MonodentOfTheSea.waveZone()?.id === location.id &&
     !have($effect`Fishy`)
