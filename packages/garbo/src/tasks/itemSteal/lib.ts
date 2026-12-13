@@ -47,7 +47,12 @@ export const itemStealZones = [
     dropRate: 1,
     maximize: [],
     requireMapTheMonsters: false,
-    isOpen: () => get("_spookyAirportToday") || get("spookyAirportAlways"),
+    // Hertz Locker is a turn-taking superlikely after 40-50 turns that beats Map the Monsters
+    isOpen: () =>
+      (get("_spookyAirportToday") || get("spookyAirportAlways")) &&
+      ($location`The Deep Dark Jungle`.turnsSpent < 39 ||
+        get("armoryUnlocked") ||
+        have($item`Armory keycard`)),
     openCost: () => 0,
     preReq: null,
   },
