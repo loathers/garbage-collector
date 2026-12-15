@@ -18713,7 +18713,7 @@ function isQuickCombat() {
 }
 
 /** Reward data maintained by tools/updateSocp.mts. */
-// SoCP drop list updated 12 December 2026
+// SoCP drop list updated 14 December 2026
 var dailySpecials = {
   "Five": {
     "min": 10,
@@ -18728,7 +18728,7 @@ var dailySpecials = {
   "Three": {
     "min": 501,
     "max": 1500,
-    "items": ["C.B.F.G.", "ChibiBuddy™ (off)", "Crimbuccaneer premium booty sack", "Crimbuccaneer squirtblunderbuss", "Elf Guard honor present", "Elf Guard squirtgun", "Fuzzby", "Satan hat", "antique nutcracker beard", "antique nutcracker boots", "antique nutcracker cape", "antique nutcracker drumstick", "antique nutcracker epaulets", "antique nutcracker hat", "antique nutcracker pants", "antique nutcracker sword", "antique nutcracker waistcoat", "augmented-reality shades", "biomechanical crimborg helmet", "biomechanical crimborg leg armor", "candy egg deviler", "cheerful Crimbo sweater", "cheerful pajama pants", "crystal belt buckle", "depleted Crimbonium football helmet", "dusty Crimbo crate", "electronic dulcimer pants", "elven tambourine", "fitness wristband", "golden fleece", "lucky napkin", "miniature goose mask", "nylon Christmas stockings", "portable steam unit", "roboduck-on-a-string", "saffron antaravasaka", "snow belly", "snow hat", "snow pants", "sucker hakama", "sucker kabuto", "sucker tachi", "tinsel orb", "carnivorous potted plant", "string of Crimbo lights", "Crimbo ukulele"]
+    "items": ["C.B.F.G.", "ChibiBuddy™ (off)", "Crimbuccaneer premium booty sack", "Crimbuccaneer squirtblunderbuss", "Elf Guard honor present", "Elf Guard squirtgun", "Fuzzby", "Satan hat", "antique nutcracker beard", "antique nutcracker boots", "antique nutcracker cape", "antique nutcracker drumstick", "antique nutcracker epaulets", "antique nutcracker hat", "antique nutcracker pants", "antique nutcracker sword", "antique nutcracker waistcoat", "augmented-reality shades", "biomechanical crimborg helmet", "biomechanical crimborg leg armor", "candy egg deviler", "cheerful Crimbo sweater", "cheerful pajama pants", "crystal belt buckle", "depleted Crimbonium football helmet", "dusty Crimbo crate", "electronic dulcimer pants", "elven tambourine", "fitness wristband", "golden fleece", "lucky napkin", "miniature goose mask", "nylon Christmas stockings", "portable steam unit", "roboduck-on-a-string", "saffron antaravasaka", "snow belly", "snow hat", "snow pants", "sucker hakama", "sucker kabuto", "sucker tachi", "tinsel orb", "carnivorous potted plant", "string of Crimbo lights", "Crimbo ukulele", "brainwave-controlled unicorn horn"]
   },
   "Two": {
     "min": 1501,
@@ -20576,7 +20576,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"d9cae7e7d867cee9e18dace14c723e83a1e0e69d"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"8814a39c1e9a122320efdbb7f88fecabe6ee62e8"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
