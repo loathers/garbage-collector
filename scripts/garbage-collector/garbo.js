@@ -18713,7 +18713,7 @@ function isQuickCombat() {
 }
 
 /** Reward data maintained by tools/updateSocp.mts. */
-// SoCP drop list updated 14 December 2026
+// SoCP drop list updated 16 December 2026
 var dailySpecials = {
   "Five": {
     "min": 10,
@@ -18733,7 +18733,7 @@ var dailySpecials = {
   "Two": {
     "min": 1501,
     "max": 2500,
-    "items": ["A Crimbo Carol, Ch. 1", "A Crimbo Carol, Ch. 2", "A Crimbo Carol, Ch. 3", "A Crimbo Carol, Ch. 4", "A Crimbo Carol, Ch. 5", "A Crimbo Carol, Ch. 6", "CRIMBCO Employee Handbook (chapter 1)", "CRIMBCO Employee Handbook (chapter 2)", "CRIMBCO Employee Handbook (chapter 3)", "CRIMBCO Employee Handbook (chapter 4)", "CRIMBCO Employee Handbook (chapter 5)", "Hanukkimbo dreidl", "Jackass Plumber home game", "Lil' Snowball Factory", "Mini-Crimbot crate", "The Big Book of Communism", "Trivial Avocations board game", "barrel-aged eggnog", "deactivated mini-Trainbot", "deluxe fax machine", "festive egg sac", "pet anchor", "pet bad vibe", "portable photocopier", "robotronic egg", "sturdy Crimbo crate", "warehouse key", "yule pup", "Lump-Stacking for Beginners"]
+    "items": ["A Crimbo Carol, Ch. 1", "A Crimbo Carol, Ch. 2", "A Crimbo Carol, Ch. 3", "A Crimbo Carol, Ch. 4", "A Crimbo Carol, Ch. 5", "A Crimbo Carol, Ch. 6", "CRIMBCO Employee Handbook (chapter 1)", "CRIMBCO Employee Handbook (chapter 2)", "CRIMBCO Employee Handbook (chapter 3)", "CRIMBCO Employee Handbook (chapter 4)", "CRIMBCO Employee Handbook (chapter 5)", "Hanukkimbo dreidl", "Jackass Plumber home game", "Lil' Snowball Factory", "Mini-Crimbot crate", "The Big Book of Communism", "Trivial Avocations board game", "barrel-aged eggnog", "deactivated mini-Trainbot", "deluxe fax machine", "festive egg sac", "pet anchor", "pet bad vibe", "portable photocopier", "robotronic egg", "sturdy Crimbo crate", "warehouse key", "yule pup", "Lump-Stacking for Beginners", "The Spirit of Giving"]
   },
   "One": {
     "min": 2501,
@@ -20576,7 +20576,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"8814a39c1e9a122320efdbb7f88fecabe6ee62e8"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"7b1e14b012af8f25bde2a92de6497c4223d5353e"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
