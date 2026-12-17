@@ -64,7 +64,7 @@ export const itemStealZones = [
     dropRate: 1,
     maximize: [],
     requireMapTheMonsters: false,
-    isOpen: () => get("_coldAirportToday") || get("coldAirportAlways"),
+    isOpen: () => realmAvailable("cold"),
     openCost: () => 0,
     preReq: null,
   },

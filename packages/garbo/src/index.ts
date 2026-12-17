@@ -43,6 +43,7 @@ import {
   LogLevels,
   maxBy,
   QuestState,
+  realmAvailable,
   set,
   setDefaultMaximizeOptions,
   sinceKolmafiaRevision,
@@ -90,7 +91,7 @@ import { runGarboFarmQuests, runGarboQuests } from "./tasks/engine";
 const TICKET_MAX_PRICE = 500000;
 
 function ensureBarfAccess() {
-  if (!(get("stenchAirportAlways") || get("_stenchAirportToday"))) {
+  if (!realmAvailable("stench")) {
     const ticket = $item`one-day ticket to Dinseylandfill`;
     acquire(1, ticket, TICKET_MAX_PRICE, true);
     use(ticket);

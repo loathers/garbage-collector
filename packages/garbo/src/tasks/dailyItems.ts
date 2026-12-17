@@ -47,6 +47,7 @@ import {
   getStep,
   have,
   maxBy,
+  realmAvailable,
   set,
   SourceTerminal,
   sum,
@@ -576,7 +577,7 @@ const DailyItemTasks: GarboTask[] = [
   },
   {
     name: "FantasyRealm Hat",
-    ready: () => get("frAlways") || get("_frToday"),
+    ready: () => realmAvailable("fantasy"),
     completed: () => have($item`FantasyRealm G. E. M.`),
     do: () => {
       visitUrl("place.php?whichplace=realm_fantasy&action=fr_initcenter");
