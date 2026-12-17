@@ -20576,7 +20576,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"7b1e14b012af8f25bde2a92de6497c4223d5353e"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"dc0b94ad7216daea6865136ee46ab9a370f2898c"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
@@ -28058,7 +28058,8 @@ var itemStealZones = [{
   dropRate: 1,
   maximize: [],
   requireMapTheMonsters: false,
-  isOpen: () => get$2("_spookyAirportToday") || get$2("spookyAirportAlways"),
+  // Hertz Locker is a turn-taking superlikely after 40-50 turns that beats Map the Monsters
+  isOpen: () => realmAvailable("spooky") && ($location`The Deep Dark Jungle`.turnsSpent < 39 || get$2("armoryUnlocked") || have$R($item`Armory keycard`)),
   openCost: () => 0,
   preReq: null
 }, {
@@ -28068,7 +28069,7 @@ var itemStealZones = [{
   dropRate: 1,
   maximize: [],
   requireMapTheMonsters: false,
-  isOpen: () => get$2("_coldAirportToday") || get$2("coldAirportAlways"),
+  isOpen: () => realmAvailable("cold"),
   openCost: () => 0,
   preReq: null
 }, {
@@ -33131,7 +33132,7 @@ var DailyTasks = [{
   spendsTurn: false
 }, {
   name: "Check Barf Mountain Quest",
-  ready: () => get$2("stenchAirportAlways") || get$2("_stenchAirportToday"),
+  ready: () => realmAvailable("stench"),
   completed: () => !attemptCompletingBarfQuest(),
   do: checkBarfQuest,
   spendsTurn: false
@@ -33940,7 +33941,7 @@ var DailyItemTasks = [{
   spendsTurn: false
 }, {
   name: "FantasyRealm Hat",
-  ready: () => get$2("frAlways") || get$2("_frToday"),
+  ready: () => realmAvailable("fantasy"),
   completed: () => have$R($item`FantasyRealm G. E. M.`),
   do: () => {
     kolmafia.visitUrl("place.php?whichplace=realm_fantasy&action=fr_initcenter");
@@ -36196,7 +36197,7 @@ var SetupTargetCopyQuest = {
 // Max price for tickets. You should rethink whether Barf is the best place if they're this expensive.
 var TICKET_MAX_PRICE = 500000;
 function ensureBarfAccess() {
-  if (!(get$2("stenchAirportAlways") || get$2("_stenchAirportToday"))) {
+  if (!realmAvailable("stench")) {
     var ticket = $item`one-day ticket to Dinseylandfill`;
     acquire(1, ticket, TICKET_MAX_PRICE, true);
     kolmafia.use(ticket);
