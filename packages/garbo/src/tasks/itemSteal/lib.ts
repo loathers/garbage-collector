@@ -23,6 +23,7 @@ import {
   get,
   have,
   maxBy,
+  realmAvailable,
 } from "libram";
 import { acquire } from "../../acquire";
 import { garboValue } from "../../garboValue";
@@ -49,7 +50,7 @@ export const itemStealZones = [
     requireMapTheMonsters: false,
     // Hertz Locker is a turn-taking superlikely after 40-50 turns that beats Map the Monsters
     isOpen: () =>
-      (get("_spookyAirportToday") || get("spookyAirportAlways")) &&
+      realmAvailable("spooky") &&
       ($location`The Deep Dark Jungle`.turnsSpent < 39 ||
         get("armoryUnlocked") ||
         have($item`Armory keycard`)),
