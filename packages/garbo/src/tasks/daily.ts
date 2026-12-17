@@ -790,7 +790,7 @@ const DailyTasks: GarboTask[] = [
   },
   {
     name: "Check Barf Mountain Quest",
-    ready: () => get("stenchAirportAlways") || get("_stenchAirportToday"),
+    ready: () => realmAvailable("stench"),
     completed: () => !attemptCompletingBarfQuest(),
     do: checkBarfQuest,
     spendsTurn: false,
