@@ -32,7 +32,7 @@
     "eslint": "^9.39.2",
     "eslint-config-garbo": "workspace:^",
     "jiti": "^2.6.1",
-    "kolmafia": "^5.29376.0",
+    "kolmafia": "^5.29531.0",
     "libram": "^0.11.45",
     "lint-staged": "^15.2.9",
     "madge": "^8.0.0",
