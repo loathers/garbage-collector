@@ -46,7 +46,8 @@ export const dailySpecials = {
       "reindeer hammer",
       "stuffed kraken",
       "deck of tropical cards",
-      "set of jacks"
+      "set of jacks",
+      "lollipop cufflinks"
     ]
   },
   "Three": {
