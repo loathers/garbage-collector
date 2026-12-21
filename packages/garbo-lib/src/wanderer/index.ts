@@ -1,13 +1,10 @@
 import {
   appearanceRates,
   Familiar,
-  inebrietyLimit,
   isDarkMode,
   Item,
   Location,
   Monster,
-  myFamiliar,
-  myInebriety,
   myTotalTurnsSpent,
   print,
   totalTurnsPlayed,
@@ -56,13 +53,6 @@ import { pearlFactory } from "./pearl";
 import { yachtzeeFactory } from "./yachtzee";
 
 export type { DraggableFight };
-
-function sober(): boolean {
-  return (
-    myInebriety() <=
-    inebrietyLimit() + (myFamiliar() === $familiar`Stooper` ? -1 : 0)
-  );
-}
 
 const wanderFactories: WandererFactory[] = [
   defaultFactory,
@@ -353,7 +343,6 @@ function wanderWhere(
 }
 export type WanderOptions = {
   wanderer: DraggableFight;
-  drunkSafe?: boolean;
   allowEquipment?: boolean;
 };
 
@@ -506,43 +495,30 @@ export class WandererManager {
     const { draggableFight, options } = isDraggableFight(wanderer)
       ? { draggableFight: wanderer, options: {} }
       : { draggableFight: wanderer.wanderer, options: wanderer };
-    const { drunkSafe = true, allowEquipment = false } = options;
+    const { allowEquipment = false } = options;
     const newKey = `${myTotalTurnsSpent()};${totalTurnsPlayed()};${get(
       "familiarSweat",
     )}`;
     if (this.cacheKey !== newKey) this.clear();
     this.cacheKey = newKey;
 
-    return sober() || !drunkSafe
-      ? (this.targets[`${draggableFight}:${allowEquipment}`] ??=
-          this.resolveTarget(wanderer))
-      : this.resolveTarget(wanderer);
+    return (this.targets[`${draggableFight}:${allowEquipment}`] ??=
+      this.resolveTarget(wanderer));
   }
 
   /**
    * Uncached computation of optimal wanderer target.
    */
   resolveTarget(wanderer: WanderDetails): WanderResult {
-    const {
-      wanderer: draggableFight,
-      drunkSafe = true,
-      allowEquipment = false,
-    } = isDraggableFight(wanderer) ? { wanderer } : wanderer;
+    const { wanderer: draggableFight, allowEquipment = false } =
+      isDraggableFight(wanderer) ? { wanderer } : wanderer;
 
-    return sober() || !drunkSafe
-      ? wanderWhere(
-          this.options,
-          draggableFight,
-          [],
-          allowEquipment ? [] : [...this.equipment.keys()],
-        )
-      : {
-          location: $location`Drunken Stupor`,
-          peridotMonster: $monster.none,
-          familiar: $familiar`none`,
-          useRefractedGaze: false,
-          useFeesh: false,
-        };
+    return wanderWhere(
+      this.options,
+      draggableFight,
+      [],
+      allowEquipment ? [] : [...this.equipment.keys()],
+    );
   }
 
   getChoices(
