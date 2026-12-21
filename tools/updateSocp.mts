@@ -21,6 +21,33 @@ export function gameDay(now = new Date()): number {
   return Math.floor((now.getTime() - EPOCH) / DAY);
 }
 
+export function updateDay({
+  date,
+  at,
+}: {
+  date?: string;
+  at?: string;
+}): number {
+  if (date !== undefined) {
+    assert(at === undefined, "Choose either --date or --at.");
+    const rollover = new Date(`${date}T03:30:00Z`);
+    assert(
+      Number.isFinite(rollover.getTime()) &&
+        rollover.toISOString().slice(0, 10) === date,
+      "Invalid --date.",
+    );
+    return gameDay(rollover);
+  }
+
+  if (at === undefined) return gameDay();
+  const timestamp = new Date(at);
+  assert(
+    at.endsWith("Z") && Number.isFinite(timestamp.getTime()),
+    "Invalid --at.",
+  );
+  return gameDay(timestamp);
+}
+
 export function readSpecial(payload: unknown, day: number): Special {
   const entries = (payload as { dailies?: Record<string, unknown> })?.dailies?.[
     day
@@ -228,6 +255,7 @@ async function main() {
     options: {
       remote: { type: "string", default: "origin" },
       date: { type: "string" },
+      at: { type: "string" },
       write: { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
@@ -236,9 +264,10 @@ async function main() {
 
   if (values.help) {
     console.log(
-      "Usage: yarn updateSocp [--dry-run | --write] [--remote origin] [--date YYYY-MM-DD]\n" +
+      "Usage: yarn updateSocp [--dry-run | --write] [--remote origin] [--date YYYY-MM-DD | --at TIMESTAMP]\n" +
         "Default: commit on a new local branch. --write edits main for the PR workflow.\n" +
-        "--date selects the UTC date of the KoL day's opening rollover (03:30 UTC).",
+        "--date selects the UTC date of the KoL day's opening rollover (03:30 UTC).\n" +
+        "--at selects the KoL day containing a UTC timestamp (e.g. 2026-12-20T09:45:44Z).",
     );
     return;
   }
@@ -248,14 +277,7 @@ async function main() {
     "Choose either --write or --dry-run.",
   );
 
-  const now = values.date ? new Date(`${values.date}T03:30:00Z`) : new Date();
-  assert(
-    Number.isFinite(now.getTime()) &&
-      (!values.date || now.toISOString().slice(0, 10) === values.date),
-    "Invalid --date.",
-  );
-
-  const day = gameDay(now);
+  const day = updateDay(values);
   const response = await fetch(
     `https://calendar.loathers.net/api/calendar?from=${day}&to=${day}`,
     {

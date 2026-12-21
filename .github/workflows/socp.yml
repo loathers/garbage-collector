@@ -5,8 +5,13 @@ on:
     # 10:45 PM EST / 11:45 PM EDT, after KoL's fixed 03:30–03:35 UTC rollover.
     - cron: "45 3 * * *"
   workflow_dispatch:
+    inputs:
+      date:
+        description: "Optional UTC date of the opening rollover (YYYY-MM-DD)"
+        type: string
 
 permissions:
+  actions: read
   contents: write
   pull-requests: write
 
@@ -31,9 +36,19 @@ jobs:
         run: yarn install --immutable
       - name: Test updater
         run: yarn checkTools && yarn testSocp
-      - name: Update today's SoCP reward from calendar and data-of-loathing
+      - name: Update SoCP reward from calendar and data-of-loathing
         id: socp
-        run: yarn updateSocp --write
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REWARD_DATE: ${{ inputs.date }}
+        run: |
+          if [[ -n "$REWARD_DATE" ]]; then
+            yarn updateSocp --write --date "$REWARD_DATE"
+          else
+            # The run ID and created_at stay the same across attempts.
+            created_at=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.created_at')
+            yarn updateSocp --write --at "$created_at"
+          fi
       - name: Validate the updated valuations
         if: steps.socp.outputs.changed == 'true'
         run: |
