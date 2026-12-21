@@ -1,5 +1,5 @@
 /** Reward data maintained by tools/updateSocp.mts. */
-// SoCP drop list updated 17 December 2026
+// SoCP drop list updated 18 December 2026
 export const dailySpecials = {
   "Five": {
     "min": 10,
@@ -136,7 +136,8 @@ export const dailySpecials = {
       "warehouse key",
       "yule pup",
       "Lump-Stacking for Beginners",
-      "The Spirit of Giving"
+      "The Spirit of Giving",
+      "tropical wrapping paper"
     ]
   },
   "One": {
