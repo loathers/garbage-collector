@@ -10,6 +10,7 @@ import {
   readSpecial,
   SOURCE,
   update,
+  updateDay,
   type ItemData,
 } from "./updateSocp.mts";
 
@@ -36,6 +37,17 @@ const data = {
   Five: { min: 10, max: 100, items: ["A Crimbo Carol, Ch. 1"] },
 };
 const source = `export const dailySpecials = ${JSON.stringify(data)};`;
+
+test("a rerun uses the original run timestamp and respects the opening rollover", () => {
+  const at = "2026-12-20T09:45:44Z";
+  assert.equal(updateDay({ at }), 8714);
+  assert.equal(updateDay({ date: "2026-12-20" }), 8714);
+  assert.equal(updateDay({ at: "2026-12-21T03:29:59Z" }), 8714);
+  assert.equal(updateDay({ at: "2026-12-21T03:30:00Z" }), 8715);
+  assert.throws(() => updateDay({ at: "" }), /Invalid --at/);
+  assert.throws(() => updateDay({ date: "2026-02-30" }), /Invalid --date/);
+  assert.throws(() => updateDay({ date: "2026-12-21", at }), /either/);
+});
 
 test("calendar uses the 03:30 UTC rollover and rejects missing or malformed data", () => {
   assert.equal(gameDay(new Date("2026-11-26T03:29:59Z")), day - 1);
