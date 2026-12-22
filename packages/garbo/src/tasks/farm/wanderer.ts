@@ -215,6 +215,9 @@ const mimicSpec = () =>
     ? { familiar: $familiar`Chest Mimic` }
     : {};
 
+const wineglassSpec = (): OutfitSpec =>
+  sober() ? {} : { offhand: $item`Drunkula's wineglass` };
+
 const digitizedTarget = () =>
   SourceTerminal.have() &&
   SourceTerminal.getDigitizeMonster() === globalOptions.target;
@@ -309,7 +312,7 @@ const BarfTurnTasks: FarmingTask[] = [
     sobriety: "sober",
   },
   wanderTask(
-    () => ({ wanderer: "wanderer", drunkSafe: !isGhost() }),
+    "wanderer",
     () => ({
       equip: [
         $item`"I Voted!" sticker`,
@@ -361,8 +364,8 @@ const BarfTurnTasks: FarmingTask[] = [
     completed: () => Counter.get("Digitize Monster") > 0,
     outfit: ({ adventure }) =>
       digitizedTarget()
-        ? meatTargetOutfit(mimicSpec(), adventure)
-        : freeFightOutfit(undefined, adventure),
+        ? meatTargetOutfit({ ...mimicSpec(), ...wineglassSpec() }, adventure)
+        : freeFightOutfit(wineglassSpec(), adventure),
     do: ({ adventure }) => adventure.location,
     choices: ({ adventure }) => adventure.choices,
     combat: new GarboStrategy(...digitizeMacros()),
@@ -380,8 +383,8 @@ const BarfTurnTasks: FarmingTask[] = [
     outfit: ({ adventure }) =>
       LegendarySealClubbingClub.clubIntoNextWeekMonster() ===
       globalOptions.target
-        ? meatTargetOutfit(mimicSpec(), adventure)
-        : freeFightOutfit({}, adventure),
+        ? meatTargetOutfit({ ...mimicSpec(), ...wineglassSpec() }, adventure)
+        : freeFightOutfit(wineglassSpec(), adventure),
     do: ({ adventure }) => adventure.location,
     choices: ({ adventure }) => adventure.choices,
     combat: new GarboStrategy(() => Macro.target("club 'em into next week")),
@@ -392,13 +395,19 @@ const BarfTurnTasks: FarmingTask[] = [
   },
   wanderTask(
     "wanderer",
-    {
-      offhand: $item`Kramco Sausage-o-Matic™`,
-    },
+    () =>
+      sober()
+        ? { offhand: $item`Kramco Sausage-o-Matic™` }
+        : {
+            offhand: $item`Drunkula's wineglass`,
+            familiar: $familiar`Left-Hand Man`,
+            famequip: $item`Kramco Sausage-o-Matic™`,
+          },
     {
       name: "Guaranteed Kramco",
       ready: () => romanticMonsterImpossible(),
       completed: () => !kramcoGuaranteed(),
+      sobriety: () => (have($familiar`Left-Hand Man`) ? undefined : "sober"),
     },
   ),
   wanderTask(
@@ -411,6 +420,7 @@ const BarfTurnTasks: FarmingTask[] = [
       ready: () =>
         have($item`cursed magnifying glass`) && get("_voidFreeFights") < 5,
       completed: () => get("cursedMagnifyingGlassCount") !== 13,
+      sobriety: "sober",
     },
   ),
   {
@@ -555,6 +565,7 @@ const BarfTurnTasks: FarmingTask[] = [
           .skill($skill`Lightning Strike`),
       ),
       duplicate: true,
+      sobriety: "sober",
     },
   ),
   wanderTask(
