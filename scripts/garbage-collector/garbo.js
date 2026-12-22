@@ -20563,7 +20563,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"ffffef7701368513e334d5124da27d000ee22732"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"3c3a3b62dcf4753c5217b62b94db6e467656bbaf"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
@@ -32617,7 +32617,7 @@ function estimatedAttunementTentacles() {
 }
 
 var photoBoothItems = $items`Sheriff badge, Sheriff pistol, Sheriff moustache, feather boa, oversized monocle on a stick, fake huge beard`;
-var closetItems = $items`4-d camera, sand dollar, unfinished ice sculpture`;
+var closetItems = $items`4-d camera, sand dollar, unfinished ice sculpture, black label, jar of swamp honey, Special Seasoning, twist of lime, Swizzler`;
 var retrieveItems = $items`Half a Purse, seal tooth, The Jokester's gun`;
 var latteRefreshed = false;
 var snojoConfigured = false;
