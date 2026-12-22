@@ -91,7 +91,7 @@ import { embezzlerFights } from "./embezzler";
 import { FarmingStrategy } from "../farmingStrategy";
 
 const photoBoothItems = $items`Sheriff badge, Sheriff pistol, Sheriff moustache, feather boa, oversized monocle on a stick, fake huge beard`;
-const closetItems = $items`4-d camera, sand dollar, unfinished ice sculpture`;
+const closetItems = $items`4-d camera, sand dollar, unfinished ice sculpture, black label, jar of swamp honey, Special Seasoning, twist of lime, Swizzler`;
 const retrieveItems = $items`Half a Purse, seal tooth, The Jokester's gun`;
 
 let latteRefreshed = false;
