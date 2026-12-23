@@ -2599,9 +2599,6 @@ function getSaleValue() {
     return valueMap.get(item) || 0;
   }).reduce((s, price) => s + price, 0) / items.length;
 }
-var Environment = {
-  Underwater: "underwater"
-};
 /**
  * Determines the weight-coefficient of any leprechaunning that this familiar may find itself doing
  * Assumes the familiar is nude and thus fails for hatrack & pantsrack
@@ -20421,9 +20418,9 @@ var songboomMeat = () => have$E() && (songChangesLeft() > 0 || song() === "Total
 // all tourists have a basemeat of 250
 var targetMeat = () => kolmafia.meatDrop(globalOptions.target) + songboomMeat();
 var basePointerRingMeat = () => 500;
-var targetPointerRingMeat = () => {
-  if (globalOptions.target.attributes.includes("FREE")) return 0;
-  var meat = targetMeat();
+var pointerRingMeat = monster => {
+  if (isFree(monster)) return 0;
+  var meat = kolmafia.meatDrop(monster) + songboomMeat();
   if (meat >= 500) {
     return 700;
   } else if (meat >= 100) {
@@ -20563,7 +20560,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"fda4ef77a90925c2861e2f29cbb27acf55d94259"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"11bd26a38005e4b55662849801bfad01a2603621"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
@@ -21621,6 +21618,204 @@ function underwaterMeatFamiliar() {
   return candidates.length ? maxBy(candidates, familiarValue) : fallback;
 }
 
+function chanceToCountAsTurnForGear(_ref) {
+  var countsAsTurnForGear = _ref.countsAsTurnForGear,
+    monsters = _ref.monsters;
+  if (countsAsTurnForGear !== undefined) return Number(countsAsTurnForGear);
+  return sum(_toConsumableArray(monsters), _ref2 => {
+    var _ref3 = _slicedToArray(_ref2, 2),
+      monster = _ref3[0],
+      rate = _ref3[1];
+    return isFree(monster) ? 0 : rate;
+  });
+}
+function valueLimitedDrops(_ref4) {
+  var valueAtEndOfDay = _ref4.valueAtEndOfDay,
+    avoidTrackedDrops = _ref4.avoidTrackedDrops;
+  return !valueAtEndOfDay && !avoidTrackedDrops;
+}
+var BonusGear = /*#__PURE__*/function () {
+  function BonusGear(item, options) {
+    _classCallCheck(this, BonusGear);
+    this.item = item;
+    this.options = options;
+    this.circumstantial = options.circumstantial ?? false;
+  }
+  return _createClass(BonusGear, [{
+    key: "value",
+    value: function value(values) {
+      var outcomes = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : "win";
+      var turnChance = this.options.requiresTurn ? chanceToCountAsTurnForGear(values) : 1;
+      if (turnChance === 0 || this.options.requireOwned !== false && !have$R(this.item) || !undelay(this.options.available ?? true, values)) {
+        return null;
+      }
+
+      // State and price reads must wait until valuation, after startup setup.
+      var value = undelay(this.options.value, values);
+      // Apply probabilities after valuation so the cached base values stay reusable.
+      return value === null ? null : value * turnChance * combatOutcomeWeight(outcomes, this.options.outcomes ?? ["win"]);
+    }
+  }]);
+}();
+function createOutfit(location) {
+  var spec = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+  cleaverCheck();
+  validateGarbageFoldable(spec);
+  kolmafia.setLocation(location);
+  var outfit = Outfit.from(spec, new Error(`Failed to construct outfit from spec ${JSON.stringify(spec)}!`));
+  if (!sober()) {
+    var wineglass = $item`Drunkula's wineglass`;
+    if (location === $location.none || location === $location`Drunken Stupor`) {
+      outfit.avoid.push(wineglass);
+    } else if (!outfit.equip(wineglass, $slot`off-hand`)) {
+      throw new Error(`Unable to equip Drunkula's wineglass for ${location}.`);
+    }
+  }
+  return outfit;
+}
+function applyDropValues(outfit, _ref5) {
+  var meatDropValue = _ref5.meatDropValue,
+    itemDropValue = _ref5.itemDropValue;
+  var _ref6 = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {},
+    _ref6$winWeight = _ref6.winWeight,
+    winWeight = _ref6$winWeight === void 0 ? 1 : _ref6$winWeight,
+    maximumItemDrop = _ref6.maximumItemDrop;
+  // Libram sorts objectives, so avoid competing with explicit task weights.
+  if (!outfit.modifier.some(modifier => /\bmeat drop\b/i.test(modifier))) {
+    outfit.modifier.push(`${meatDropValue * winWeight} Meat Drop`);
+  }
+  if (!outfit.modifier.some(modifier => /\bitem drop\b/i.test(modifier))) {
+    var cap = maximumItemDrop === undefined ? "" : ` ${maximumItemDrop} Max`;
+    outfit.modifier.push(`${itemDropValue * winWeight} Item Drop${cap}`);
+  }
+  outfit.modifier.push("-tie");
+}
+function bestBjornalike(outfit) {
+  var bjornalikes = $items`Buddy Bjorn, Crown of Thrones`.filter(item => outfit.canEquip(item));
+  if (bjornalikes.length === 0) return null;
+  if (bjornalikes.length === 1) return bjornalikes[0];
+  if (outfit.bonuses.has($item`bat wings`)) return $item`Crown of Thrones`;
+  var hasStrongLep = findLeprechaunMultiplier(meatFamiliar()) >= 2;
+  var goodRobortHats = $items`crumpled felt fedora`;
+  if (kolmafia.myClass() === $class`Turtle Tamer`) {
+    goodRobortHats.push($item`warbear foil hat`);
+  }
+  if (kolmafia.numericModifier($item`shining star cap`, "Familiar Weight") === 10) {
+    goodRobortHats.push($item`shining star cap`);
+  }
+  if (have$R($item`carpe`) && (!hasStrongLep || !goodRobortHats.some(hat => have$R(hat) && kolmafia.canEquip(hat)))) {
+    return $item`Crown of Thrones`;
+  }
+  return $item`Buddy Bjorn`;
+}
+function cleaverCheck() {
+  if (kolmafia.availableAmount($item`June cleaver`) > 1) kolmafia.cliExecute("refresh inventory");
+}
+function useUPCs() {
+  var UPC = $item`scratch 'n' sniff UPC sticker`;
+  if ($items`scratch 'n' sniff sword, scratch 'n' sniff crossbow`.every(i => !have$R(i))) {
+    kolmafia.visitUrl(`bedazzle.php?action=juststick&sticker=${kolmafia.toInt(UPC)}&pwd`);
+  }
+  for (var slotNumber = 1; slotNumber <= 3; slotNumber++) {
+    var slot = kolmafia.toSlot(`sticker${slotNumber}`);
+    var sticker = kolmafia.equippedItem(slot);
+    if (sticker === UPC) continue;
+    kolmafia.visitUrl("bedazzle.php");
+    if (sticker !== $item.none) {
+      kolmafia.visitUrl(`bedazzle.php?action=peel&pwd&slot=${slotNumber}`);
+    }
+    kolmafia.visitUrl(`bedazzle.php?action=stick&pwd&slot=${slotNumber}&sticker=${kolmafia.toInt(UPC)}`);
+  }
+}
+var stickerSlots = $slots`sticker1, sticker2, sticker3`;
+var UPC = $item`scratch 'n' sniff UPC sticker`;
+function useUPCsIfNeeded(_ref7, _ref8) {
+  var familiar = _ref7.familiar;
+  var meatDropValue = _ref8.meatDropValue;
+  var currentWeapon = 25 * (familiar ? findLeprechaunMultiplier(familiar) : 0);
+  var targets = globalOptions.ascend ? Math.min(20, highMeatMonsterCount() || wanderingCopytargetsRemaining()) : 20;
+  var addedValueOfFullSword = targets * (75 - currentWeapon) * meatDropValue;
+  if (addedValueOfFullSword > 3 * kolmafia.mallPrice(UPC)) {
+    var needed = 3 - stickerSlots.filter(sticker => kolmafia.equippedItem(sticker) === UPC).length;
+    if (needed) acquire(needed, UPC, addedValueOfFullSword / 3, false);
+    useUPCs();
+  }
+}
+var waterBreathingEquipment = $items`The Crown of Ed the Undying, aerated diving helmet, crappy Mer-kin mask, Mer-kin gladiator mask, Mer-kin scholar mask, old SCUBA tank`;
+var familiarWaterBreathingEquipment = $items`das boot, little bitty bathysphere`;
+function familiarSlotNeededForBreathing(location, familiar) {
+  return underwater(location) && !familiarCanBreathe(familiar);
+}
+function toSpec(source) {
+  if (!source) return {};
+  if (source instanceof Requirement) {
+    var _source$maximizeOptio;
+    var result = {};
+    if (source.maximizeParameters.length) {
+      result.modifier = source.maximizeParameters;
+    }
+    if ((_source$maximizeOptio = source.maximizeOptions.forceEquip) !== null && _source$maximizeOptio !== void 0 && _source$maximizeOptio.length) {
+      result.equip = source.maximizeOptions.forceEquip;
+    }
+    if (source.maximizeOptions.preventEquip) {
+      result.avoid = source.maximizeOptions.preventEquip;
+    }
+    return result;
+  } else {
+    var _source$constraints$e, _source$constraints, _source$constraints$f, _source$constraints2;
+    var req = (_source$constraints$e = (_source$constraints = source.constraints).equipmentRequirements) === null || _source$constraints$e === void 0 ? void 0 : _source$constraints$e.call(_source$constraints);
+    var spec = req ? toSpec(req) : {};
+    var familiar = (_source$constraints$f = (_source$constraints2 = source.constraints).familiar) === null || _source$constraints$f === void 0 ? void 0 : _source$constraints$f.call(_source$constraints2);
+    if (familiar) spec.familiar = familiar;
+    return spec;
+  }
+}
+var cachedUsingPurse = null;
+function usingPurse() {
+  if (cachedUsingPurse === null) {
+    cachedUsingPurse = sober() && !have$R($item`KoL Con 13 snowglobe`) && !have$R($item`can of mixed everything`) && (!have$R($item`latte lovers member's mug`) || !have$R($familiar`Robortender`) && !have$R($familiar`Hobo Monkey`) || !kolmafia.canAdventure($location`The Black Forest`));
+  }
+  return cachedUsingPurse;
+}
+function validateGarbageFoldable(spec) {
+  var garbageItems = getFoldGroup($item`January's Garbage Tote`);
+  var _iterator = _createForOfIteratorHelper(garbageItems),
+    _step;
+  try {
+    var _loop = function _loop() {
+      var garbageItem = _step.value;
+      if (Object.values(spec).some(specEntry => specEntry === garbageItem || Array.isArray(specEntry) && specEntry.includes(garbageItem))) {
+        if (!have$R(garbageItem)) kolmafia.cliExecute(`fold ${garbageItem}`);
+        return 1; // break
+      }
+    };
+    for (_iterator.s(); !(_step = _iterator.n()).done;) {
+      if (_loop()) break;
+    }
+  } catch (err) {
+    _iterator.e(err);
+  } finally {
+    _iterator.f();
+  }
+}
+var bestPantsAdventures;
+var getBestPantsAdventures = () => bestPantsAdventures ?? (bestPantsAdventures = Math.max.apply(Math, [0].concat(_toConsumableArray(kolmafia.Item.all().filter(item => kolmafia.toSlot(item) === $slot`pants` && have$R(item) && kolmafia.numericModifier(item, "Adventures") > 0).map(pants => kolmafia.numericModifier(pants, "Adventures"))))));
+function cheeseBonus(_ref9) {
+  var valueAtEndOfDay = _ref9.valueAtEndOfDay;
+  if (globalOptions.ascend) return 0;
+  if (valueAtEndOfDay) return 0;
+  if (get$2("_stinkyCheeseCount") >= 100) return 0;
+  if (stash.amountOwned($item`stinky cheese diaper`) === 0) {
+    return 0;
+  }
+  if (estimatedGarboTurns() < 100 - get$2("_stinkyCheeseCount")) return 0;
+  return get$2("valueOfAdventure") * (10 - getBestPantsAdventures()) * (1 / 100);
+}
+function applyCheeseBonus(outfit, values) {
+  var bonus = cheeseBonus(values);
+  if (bonus > 0) outfit.modifier.push(`${bonus.toFixed(2)} stinky cheese`);
+}
+
 var GarboStrategy = /*#__PURE__*/function (_CombatStrategy) {
   function GarboStrategy(macro) {
     var _this;
@@ -21839,6 +22034,71 @@ function getBanishedPhyla() {
   }));
 }
 
+function monsterWeights(target) {
+  var encounters = _toConsumableArray(adventureTargetToWeightedMap(target));
+  if (encounters.some(_ref => {
+    var _ref2 = _slicedToArray(_ref, 2),
+      weight = _ref2[1];
+    return !Number.isFinite(weight) || weight < 0;
+  })) {
+    throw new Error("Adventure weights must be finite and nonnegative.");
+  }
+
+  // Compare equipment bonuses per combat.
+  var monsters = encounters.filter(_ref3 => {
+    var _ref4 = _slicedToArray(_ref3, 2),
+      monster = _ref4[0],
+      weight = _ref4[1];
+    return monster !== $monster.none && weight > 0;
+  });
+  var totalWeight = sum(monsters, 1);
+  return new Map(monsters.map(_ref5 => {
+    var _ref6 = _slicedToArray(_ref5, 2),
+      monster = _ref6[0],
+      weight = _ref6[1];
+    return [monster, weight / totalWeight];
+  }));
+}
+function meatValue(monsters, freeFight) {
+  if (freeFight) return 0;
+  var singAlongMeat = songboomMeat();
+  return sum(_toConsumableArray(monsters), _ref7 => {
+    var _ref8 = _slicedToArray(_ref7, 2),
+      monster = _ref8[0],
+      weight = _ref8[1];
+    return isFree(monster) ? 0 : weight * (kolmafia.meatDrop(monster) + singAlongMeat) / 100;
+  });
+}
+function itemValue(monsters) {
+  return sum(_toConsumableArray(monsters), _ref9 => {
+    var _ref0 = _slicedToArray(_ref9, 2),
+      monster = _ref0[0],
+      weight = _ref0[1];
+    return weight * expectedItemDropValue(monster);
+  });
+}
+
+/** Expected Meat value of +1% Meat Drop. */
+function adventureMeatDropValue(target) {
+  return meatValue(monsterWeights(target), false);
+}
+
+/** Expected Meat value of +1% Item Drop. */
+function adventureItemDropValue(target) {
+  return itemValue(monsterWeights(target));
+}
+function adventureValues(target) {
+  var _ref1 = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
+    _ref1$freeFight = _ref1.freeFight,
+    freeFight = _ref1$freeFight === void 0 ? false : _ref1$freeFight;
+  var monsters = monsterWeights(target);
+  return {
+    monsters,
+    meatDropValue: meatValue(monsters, freeFight),
+    itemDropValue: itemValue(monsters)
+  };
+}
+
 function averageRedTaffyValue() {
   return sum(_toConsumableArray(RED_TAFFY_DROP_WEIGHTS.entries()), _ref => {
     var _ref2 = _slicedToArray(_ref, 2),
@@ -21942,17 +22202,12 @@ var FarmingStrategySkeleton = /*#__PURE__*/function () {
   }, {
     key: "itemDropValue",
     value: function itemDropValue() {
-      return sum(_toConsumableArray(adventureTargetToWeightedMap(this.location).entries()), _ref3 => {
-        var _ref4 = _slicedToArray(_ref3, 2),
-          monster = _ref4[0],
-          monsterWeight = _ref4[1];
-        return monsterWeight * expectedItemDropValue(monster);
-      });
+      return adventureItemDropValue(this.location);
     }
   }, {
     key: "meatDropValue",
     value: function meatDropValue() {
-      return this.baseMeat() / 100;
+      return adventureMeatDropValue(this.location);
     }
   }, {
     key: "valuableModifiers",
@@ -21997,8 +22252,8 @@ var BARF_MOUNTAIN = {
   combat: () => Macro.meatKill(),
   post: completeBarfQuest
 };
-var banishOutfit = _ref5 => {
-  var banish = _ref5.banish;
+var banishOutfit = _ref3 => {
+  var banish = _ref3.banish;
   return banish !== null && banish !== void 0 && banish.equip ? {
     equip: [banish.equip]
   } : {};
@@ -22014,8 +22269,8 @@ var THE_CORAL_CORRAL = {
   shouldOlfact: false,
   available: kolmafia.effectFact($monster`sea cow`) === $effect`Fishy` && (!get$2("seahorseName") || get$2("lassoTrainingCount") >= 20),
   outfit: banishOutfit,
-  combat: _ref6 => {
-    var banish = _ref6.banish;
+  combat: _ref4 => {
+    var banish = _ref4.banish;
     return Macro.externalIf(!get$2("seahorseName"), Macro.if_($monster`wild seahorse`, Macro.item($item`sea cowbell`).item($item`sea cowbell`).item($item`sea cowbell`).item($item`sea lasso`).abortWithMsg("Wild seahorse should have been tamed, what happened?"))).farmingBanish(banish).externalIf(kolmafia.myBuffedstat($stat`Moxie`) < $monster`sea cow`.baseAttack + 10 || have$R($skill`Hero of the Half-Shell`) && kolmafia.itemType(kolmafia.equippedItem($slot`offhand`)) === "shield" && kolmafia.myBuffedstat($stat`Muscle`) < $monster`sea cow`.baseAttack + 10, Macro.delevel()).externalIf(redTaffyWorth(), Macro.tryItem($item`pulled red taffy`)).meatKill();
   }
 };
@@ -22030,8 +22285,8 @@ var THE_MARINARA_TRENCH = {
   shouldOlfact: false,
   available: kolmafia.effectFact($monster`giant squid`) === $effect`Fishy`,
   outfit: banishOutfit,
-  combat: _ref7 => {
-    var banish = _ref7.banish;
+  combat: _ref5 => {
+    var banish = _ref5.banish;
     return Macro.farmingBanish(banish).externalIf(kolmafia.myBuffedstat($stat`Moxie`) < $monster`giant squid`.baseAttack + 10 || have$R($skill`Hero of the Half-Shell`) && kolmafia.itemType(kolmafia.equippedItem($slot`offhand`)) === "shield" && kolmafia.myBuffedstat($stat`Muscle`) < $monster`giant squid`.baseAttack + 10, Macro.delevel()).externalIf(redTaffyWorth(), Macro.tryItem($item`pulled red taffy`)).meatKill();
   }
 };
@@ -22046,8 +22301,8 @@ var MOB_PENGUIN_CAPO = {
   shouldOlfact: false,
   available: kolmafia.canAdventure($location`The Copperhead Club`),
   outfit: banishOutfit,
-  combat: _ref8 => {
-    var banish = _ref8.banish;
+  combat: _ref6 => {
+    var banish = _ref6.banish;
     return Macro.farmingBanish(banish).meatKill();
   }
 };
@@ -22075,181 +22330,6 @@ function currentStrategy() {
     cachedStrategy = _objectSpread2(_objectSpread2({}, DEFAULT_OPTIONS), strategyOptions);
   }
   return cachedStrategy;
-}
-
-var BonusEquipMode = /*#__PURE__*/function (BonusEquipMode) {
-  BonusEquipMode[BonusEquipMode["FREE"] = 0] = "FREE";
-  BonusEquipMode[BonusEquipMode["MEAT_TARGET"] = 1] = "MEAT_TARGET";
-  BonusEquipMode[BonusEquipMode["DMT"] = 2] = "DMT";
-  BonusEquipMode[BonusEquipMode["BARF"] = 3] = "BARF";
-  return BonusEquipMode;
-}({});
-var FREE_MODES = [BonusEquipMode.FREE, BonusEquipMode.DMT];
-var LIMITED_DROP_MODES = [BonusEquipMode.FREE, BonusEquipMode.BARF];
-var BonusGear = /*#__PURE__*/function () {
-  function BonusGear(item, options) {
-    _classCallCheck(this, BonusGear);
-    this.item = item;
-    this.options = options;
-    this.circumstantial = options.circumstantial ?? false;
-  }
-  return _createClass(BonusGear, [{
-    key: "value",
-    value: function value(mode) {
-      var outcomes = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : "win";
-      if (this.options.modes && !this.options.modes.includes(mode)) {
-        return null;
-      }
-      if (this.options.requireOwned !== false && !have$R(this.item) || !undelay(this.options.available ?? true, mode)) {
-        return null;
-      }
-
-      // State and price reads must wait until valuation, after startup setup.
-      var value = undelay(this.options.value, mode);
-      // Weight after valuation so cached base values stay independent of the outcome mix.
-      return value === null ? null : value * combatOutcomeWeight(outcomes, this.options.outcomes ?? ["win"]);
-    }
-  }]);
-}();
-function bonusGearValues(gear, mode) {
-  var options = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {};
-  return new Map(gear.filter(bonusGear => (!options.simulate || !bonusGear.circumstantial) && (!options.slot || kolmafia.toSlot(bonusGear.item) === options.slot)).flatMap(bonusGear => {
-    var value = bonusGear.value(mode, options.outcomes);
-    // An explicit zero or negative bonus still matters to the outfit.
-    return value === null ? [] : [[bonusGear.item, value]];
-  }));
-}
-function modeValueOfMeat(mode) {
-  if (FREE_MODES.includes(mode)) return 0;
-  if (mode === BonusEquipMode.BARF) return FarmingStrategy.meatDropValue();
-  if (mode === BonusEquipMode.MEAT_TARGET) return targetMeat() / 100;
-  return 0;
-}
-function modeValueOfItem(mode) {
-  return mode === BonusEquipMode.BARF ? FarmingStrategy.itemDropValue() : 0;
-}
-function bestBjornalike(outfit) {
-  var bjornalikes = $items`Buddy Bjorn, Crown of Thrones`.filter(item => outfit.canEquip(item));
-  if (bjornalikes.length === 0) return null;
-  if (bjornalikes.length === 1) return bjornalikes[0];
-  if (outfit.bonuses.has($item`bat wings`)) return $item`Crown of Thrones`;
-  var hasStrongLep = findLeprechaunMultiplier(meatFamiliar()) >= 2;
-  var goodRobortHats = $items`crumpled felt fedora`;
-  if (kolmafia.myClass() === $class`Turtle Tamer`) {
-    goodRobortHats.push($item`warbear foil hat`);
-  }
-  if (kolmafia.numericModifier($item`shining star cap`, "Familiar Weight") === 10) {
-    goodRobortHats.push($item`shining star cap`);
-  }
-  if (have$R($item`carpe`) && (!hasStrongLep || !goodRobortHats.some(hat => have$R(hat) && kolmafia.canEquip(hat)))) {
-    return $item`Crown of Thrones`;
-  }
-  return $item`Buddy Bjorn`;
-}
-function cleaverCheck() {
-  if (kolmafia.availableAmount($item`June cleaver`) > 1) kolmafia.cliExecute("refresh inventory");
-}
-function useUPCs() {
-  var UPC = $item`scratch 'n' sniff UPC sticker`;
-  if ($items`scratch 'n' sniff sword, scratch 'n' sniff crossbow`.every(i => !have$R(i))) {
-    kolmafia.visitUrl(`bedazzle.php?action=juststick&sticker=${kolmafia.toInt(UPC)}&pwd`);
-  }
-  for (var slotNumber = 1; slotNumber <= 3; slotNumber++) {
-    var slot = kolmafia.toSlot(`sticker${slotNumber}`);
-    var sticker = kolmafia.equippedItem(slot);
-    if (sticker === UPC) continue;
-    kolmafia.visitUrl("bedazzle.php");
-    if (sticker !== $item.none) {
-      kolmafia.visitUrl(`bedazzle.php?action=peel&pwd&slot=${slotNumber}`);
-    }
-    kolmafia.visitUrl(`bedazzle.php?action=stick&pwd&slot=${slotNumber}&sticker=${kolmafia.toInt(UPC)}`);
-  }
-}
-var stickerSlots = $slots`sticker1, sticker2, sticker3`;
-var UPC = $item`scratch 'n' sniff UPC sticker`;
-function useUPCsIfNeeded(_ref) {
-  var familiar = _ref.familiar;
-  var currentWeapon = 25 * (familiar ? findLeprechaunMultiplier(familiar) : 0);
-  var targets = globalOptions.ascend ? Math.min(20, highMeatMonsterCount() || wanderingCopytargetsRemaining()) : 20;
-  var addedValueOfFullSword = targets * ((75 - currentWeapon) * targetMeat()) / 100;
-  if (addedValueOfFullSword > 3 * kolmafia.mallPrice(UPC)) {
-    var needed = 3 - stickerSlots.filter(sticker => kolmafia.equippedItem(sticker) === UPC).length;
-    if (needed) acquire(needed, UPC, addedValueOfFullSword / 3, false);
-    useUPCs();
-  }
-}
-var waterBreathingEquipment = $items`The Crown of Ed the Undying, aerated diving helmet, crappy Mer-kin mask, Mer-kin gladiator mask, Mer-kin scholar mask, old SCUBA tank`;
-var familiarWaterBreathingEquipment = $items`das boot, little bitty bathysphere`;
-function familiarSlotNeededForBreathing(location, familiar) {
-  return underwater(location) && !familiarCanBreathe(familiar);
-}
-function toSpec(source) {
-  if (!source) return {};
-  if (source instanceof Requirement) {
-    var _source$maximizeOptio;
-    var result = {};
-    if (source.maximizeParameters.length) {
-      result.modifier = source.maximizeParameters;
-    }
-    if ((_source$maximizeOptio = source.maximizeOptions.forceEquip) !== null && _source$maximizeOptio !== void 0 && _source$maximizeOptio.length) {
-      result.equip = source.maximizeOptions.forceEquip;
-    }
-    if (source.maximizeOptions.preventEquip) {
-      result.avoid = source.maximizeOptions.preventEquip;
-    }
-    return result;
-  } else {
-    var _source$constraints$e, _source$constraints, _source$constraints$f, _source$constraints2;
-    var req = (_source$constraints$e = (_source$constraints = source.constraints).equipmentRequirements) === null || _source$constraints$e === void 0 ? void 0 : _source$constraints$e.call(_source$constraints);
-    var spec = req ? toSpec(req) : {};
-    var familiar = (_source$constraints$f = (_source$constraints2 = source.constraints).familiar) === null || _source$constraints$f === void 0 ? void 0 : _source$constraints$f.call(_source$constraints2);
-    if (familiar) spec.familiar = familiar;
-    return spec;
-  }
-}
-var cachedUsingPurse = null;
-function usingPurse() {
-  if (cachedUsingPurse === null) {
-    cachedUsingPurse = sober() && !have$R($item`KoL Con 13 snowglobe`) && !have$R($item`can of mixed everything`) && (!have$R($item`latte lovers member's mug`) || !have$R($familiar`Robortender`) && !have$R($familiar`Hobo Monkey`) || !kolmafia.canAdventure($location`The Black Forest`));
-  }
-  return cachedUsingPurse;
-}
-function validateGarbageFoldable(spec) {
-  var garbageItems = getFoldGroup($item`January's Garbage Tote`);
-  var _iterator = _createForOfIteratorHelper(garbageItems),
-    _step;
-  try {
-    var _loop = function _loop() {
-      var garbageItem = _step.value;
-      if (Object.values(spec).some(specEntry => specEntry === garbageItem || Array.isArray(specEntry) && specEntry.includes(garbageItem))) {
-        if (!have$R(garbageItem)) kolmafia.cliExecute(`fold ${garbageItem}`);
-        return 1; // break
-      }
-    };
-    for (_iterator.s(); !(_step = _iterator.n()).done;) {
-      if (_loop()) break;
-    }
-  } catch (err) {
-    _iterator.e(err);
-  } finally {
-    _iterator.f();
-  }
-}
-var bestPantsAdventures;
-var getBestPantsAdventures = () => bestPantsAdventures ?? (bestPantsAdventures = Math.max.apply(Math, [0].concat(_toConsumableArray(kolmafia.Item.all().filter(item => kolmafia.toSlot(item) === $slot`pants` && have$R(item) && kolmafia.numericModifier(item, "Adventures") > 0).map(pants => kolmafia.numericModifier(pants, "Adventures"))))));
-function cheeseBonus(mode) {
-  if (globalOptions.ascend) return 0;
-  if (mode === BonusEquipMode.MEAT_TARGET) return 0;
-  if (get$2("_stinkyCheeseCount") >= 100) return 0;
-  if (stash.amountOwned($item`stinky cheese diaper`) === 0) {
-    return 0;
-  }
-  if (estimatedGarboTurns() < 100 - get$2("_stinkyCheeseCount")) return 0;
-  return get$2("valueOfAdventure") * (10 - getBestPantsAdventures()) * (1 / 100);
-}
-function applyCheeseBonus(outfit, mode) {
-  var bonus = cheeseBonus(mode);
-  if (bonus > 0) outfit.modifier.push(`${bonus.toFixed(2)} stinky cheese`);
 }
 
 function sweatEquityROI() {
@@ -26687,7 +26767,8 @@ function dietAdventures(diet) {
 }
 
 var mafiaThumbRing = new BonusGear($item`mafia thumb ring`, {
-  modes: [BonusEquipMode.MEAT_TARGET, BonusEquipMode.BARF],
+  outcomes: ["win", "run"],
+  requiresTurn: true,
   value: () => (1 / 0.96 - 1) * get$2("valueOfAdventure")
 });
 function luckyGoldRingDropValues(includeVolcoino, includeFreddy) {
@@ -26707,9 +26788,13 @@ function luckyGoldRingDropValues(includeVolcoino, includeFreddy) {
   return dropValues;
 }
 var luckyGoldRing = new BonusGear($item`lucky gold ring`, {
-  modes: [].concat(_toConsumableArray(LIMITED_DROP_MODES), [BonusEquipMode.MEAT_TARGET]),
-  value: mode => {
-    var dropValues = luckyGoldRingDropValues(!(mode === BonusEquipMode.MEAT_TARGET && !globalOptions.nobarf),
+  available: _ref => {
+    var avoidTrackedDrops = _ref.avoidTrackedDrops;
+    return !avoidTrackedDrops;
+  },
+  value: _ref2 => {
+    var valueAtEndOfDay = _ref2.valueAtEndOfDay;
+    var dropValues = luckyGoldRingDropValues(!valueAtEndOfDay || globalOptions.nobarf,
     // Save the two daily Volcoinos for lower-Meat fights unless nobarf
     kolmafia.itemAmount($item`Freddy Kruegerand`) > 0);
 
@@ -26734,8 +26819,7 @@ var mrScreegesSpectacles = new BonusGear($item`Mr. Screege's spectacles`, {
 });
 var cinchoDeMayo = new BonusGear($item`Cincho de Mayo`, {
   outcomes: ["win", "run"],
-  modes: LIMITED_DROP_MODES,
-  available: () => currentCinch() !== 0 &&
+  available: values => valueLimitedDrops(values) && currentCinch() !== 0 &&
   // Manuel and passive damage estimates keep stasis from killing the monster.
   monsterManuelAvailable() &&
   // Reserve cinch for Yachtzees, when applicable.
@@ -26761,14 +26845,20 @@ function calculateLaughingStockBonus(alwaysUseHorizon) {
   return horizonValue;
 }
 var portableLaughingStock = new BonusGear($item`Portable Laughing Stock`, {
-  modes: [].concat(_toConsumableArray(LIMITED_DROP_MODES), [BonusEquipMode.MEAT_TARGET]),
-  value: mode => calculateLaughingStockBonus(mode !== BonusEquipMode.MEAT_TARGET)
+  available: _ref3 => {
+    var avoidTrackedDrops = _ref3.avoidTrackedDrops;
+    return !avoidTrackedDrops;
+  },
+  value: _ref4 => {
+    var valueAtEndOfDay = _ref4.valueAtEndOfDay;
+    return calculateLaughingStockBonus(!valueAtEndOfDay);
+  }
 });
 var pantsgivingBonuses = new Map();
 var pantsgiving = new BonusGear($item`Pantsgiving`, {
   outcomes: ["win", "run"],
   circumstantial: true,
-  modes: LIMITED_DROP_MODES,
+  available: valueLimitedDrops,
   value: () => {
     var count = get$2("_pantsgivingCount");
     var turnArray = [5, 50, 500, 5000];
@@ -26789,7 +26879,10 @@ var pantsgiving = new BonusGear($item`Pantsgiving`, {
 var sweatpants = new BonusGear($item`designer sweatpants`, {
   outcomes: ["win", "run"],
   circumstantial: true,
-  modes: [].concat(_toConsumableArray(FREE_MODES), [BonusEquipMode.BARF]),
+  available: _ref5 => {
+    var valueAtEndOfDay = _ref5.valueAtEndOfDay;
+    return !valueAtEndOfDay;
+  },
   value: () => {
     var needSweat = !globalOptions.ascend && sweat() < sweatCost($skill`Sweat Out Some Booze`) * 3 || sweat() < sweatCost($skill`Sweat Out Some Booze`) * potentialCasts($skill`Sweat Out Some Booze`);
     if (!needSweat) return null;
@@ -26812,36 +26905,37 @@ var bagOfManyConfections = new BonusGear($item`bag of many confections`, {
 });
 var snowSuit = new BonusGear($item`Snow Suit`, {
   circumstantial: true,
-  modes: LIMITED_DROP_MODES,
-  available: () => get$2("_carrotNoseDrops") < 3,
+  available: values => valueLimitedDrops(values) && get$2("_carrotNoseDrops") < 3,
   value: () => garboValue($item`carrot nose`) / 10
 });
 var mayflowerBouquet = new BonusGear($item`Mayflower bouquet`, {
   circumstantial: true,
-  modes: LIMITED_DROP_MODES,
-  value: mode => {
+  available: valueLimitedDrops,
+  value: _ref6 => {
+    var meatDropValue = _ref6.meatDropValue;
     // +40% meat drop 12.5% of the time (effectively 5%)
     // Drops flowers 50% of the time, wiki says 5-10 a day.
     // Theorized that flower drop rate drops off but no info on wiki.
     // During testing I got 4 drops then the 5th took like 40 more adventures
     // so let's just assume rate drops by 11% with a min of 1% ¯\_(ツ)_/¯
 
-    var sporadicMeatBonus = 40 * 0.125 * modeValueOfMeat(mode) / 100;
+    var sporadicMeatBonus = 40 * 0.125 * meatDropValue;
     var averageFlowerValue = garboAverageValue.apply(void 0, _toConsumableArray($items`tin magnolia, upsy daisy, lesser grodulated violet, half-orchid, begpwnia`)) * Math.max(0.01, 0.5 - get$2("_mayflowerDrops") * 0.11);
     return (get$2("_mayflowerDrops") < 10 ? averageFlowerValue : 0) + sporadicMeatBonus;
   }
 });
 var magnifyingGlass = new BonusGear($item`cursed magnifying glass`, {
   circumstantial: true,
-  available: () => get$2("_voidFreeFights") < 5 && get$2("cursedMagnifyingGlassCount") < 13,
+  requiresTurn: true,
+  available: values => valueLimitedDrops(values) && get$2("_voidFreeFights") < 5 && get$2("cursedMagnifyingGlassCount") < 13,
   value: () => globalOptions.prefs.valueOfFreeFight / 13
 });
+function canForceCritWithoutGear() {
+  return have$R($skill`Furious Wallop`) && kolmafia.myFury() > 0 || have$R($skill`Head in the Game`);
+}
 var bindlestocking = new BonusGear($item`bindlestocking`, {
   outcomes: ["win", "run"],
-  modes: [BonusEquipMode.BARF],
-  available: () =>
-  // A guaranteed critical hit must leave the weapon and off-hand slots free.
-  have$R($skill`Furious Wallop`) && kolmafia.myFury() > 0 || have$R($skill`Head in the Game`),
+  available: canForceCritWithoutGear,
   value: () => {
     // TODO: Confirm drop rates with excavator https://excavator.loathers.net/projects/bindlestocking
     // The only valuable items are fancy chocolate or jawbruiser which probably appear ~1% of the time
@@ -26849,13 +26943,19 @@ var bindlestocking = new BonusGear($item`bindlestocking`, {
     return value;
   }
 });
-var simpleTargetCrits = new BonusGear($item`mafia pointer finger ring`, {
-  modes: [BonusEquipMode.MEAT_TARGET],
-  available: () => (have$R($skill`Furious Wallop`) && kolmafia.myFury() > 0 || have$R($skill`Head in the Game`)) && !globalOptions.target.attributes.includes("FREE"),
-  value: () => targetPointerRingMeat()
+var mafiaPointerFingerRing = new BonusGear($item`mafia pointer finger ring`, {
+  available: canForceCritWithoutGear,
+  value: _ref7 => {
+    var monsters = _ref7.monsters;
+    return sum(_toConsumableArray(monsters), _ref8 => {
+      var _ref9 = _slicedToArray(_ref8, 2),
+        monster = _ref9[0],
+        weight = _ref9[1];
+      return weight * pointerRingMeat(monster);
+    });
+  }
 });
 var batWings = new BonusGear($item`bat wings`, {
-  modes: [BonusEquipMode.BARF],
   available: () => flapChance() !== 0,
   value: () => flapChance() * get$2("valueOfAdventure")
 });
@@ -26903,7 +27003,6 @@ var mobius = new BonusGear($item`Möbius ring`, {
   // and the later cooldowns are not fully known for a long-term average.
   circumstantial: true,
   requireOwned: false,
-  modes: [BonusEquipMode.BARF],
   value: () => kolmafia.totalTurnsPlayed() - get$2("_lastMobiusStripTurn", 0) > encounterMap[get$2("_mobiusStripEncounters", 0)] - 3 ? Math.max(kolmafia.mallPrice($item`clock`), get$2("valueOfAdventure") * 3) / 2 : 0
 });
 var shavingBonus = new BonusGear($item`Daylight Shavings Helmet`, {
@@ -26925,7 +27024,8 @@ var juneCleaverEV = null;
 var juneCleaver$1 = new BonusGear($item`June cleaver`, {
   outcomes: ["win", "run"],
   circumstantial: true,
-  value: mode => {
+  value: _ref0 => {
+    var valueAtEndOfDay = _ref0.valueAtEndOfDay;
     var estimatedJuneCleaverTurns = remainingUserTurns() + estimatedGarboTurns();
     var fightsLeft = get$2("_juneCleaverFightsLeft");
     if (fightsLeft > estimatedJuneCleaverTurns || !fightsLeft) {
@@ -26950,7 +27050,7 @@ var juneCleaver$1 = new BonusGear($item`June cleaver`, {
       }
       expectedValue = sumNumbers(encounterValues) / cleaverEncountersLeft;
     }
-    var interval = mode === BonusEquipMode.MEAT_TARGET ? 30 : getInterval();
+    var interval = valueAtEndOfDay ? 30 : getInterval();
     return expectedValue / interval;
   }
 });
@@ -26958,28 +27058,37 @@ var rakes = $items`rake, tiny rake`.map(item => new BonusGear(item, {
   outcomes: ["win", "run"],
   circumstantial: true,
   requireOwned: false,
-  modes: [].concat(_toConsumableArray(FREE_MODES), [BonusEquipMode.BARF]),
-  available: () => have$q(),
+  available: _ref1 => {
+    var valueAtEndOfDay = _ref1.valueAtEndOfDay;
+    return !valueAtEndOfDay && have$q();
+  },
   value: () => garboValue($item`inflammable leaf`) * 1.5
 }));
 var aviatorGoggles = new BonusGear($item`aviator goggles`, {
   circumstantial: true,
   requireOwned: false,
-  modes: [].concat(_toConsumableArray(FREE_MODES), [BonusEquipMode.BARF]),
-  available: () => have$R($familiar`Mini Kiwi`),
+  available: _ref10 => {
+    var valueAtEndOfDay = _ref10.valueAtEndOfDay;
+    return !valueAtEndOfDay && have$R($familiar`Mini Kiwi`);
+  },
   value: () => garboValue($item`mini kiwi`) * 0.25
 });
 var skeletonCane = new BonusGear($item`small peppermint-flavored sugar walking crook`, {
   circumstantial: true,
   requireOwned: false,
-  modes: [].concat(_toConsumableArray(FREE_MODES), [BonusEquipMode.BARF]),
-  available: () => have$R($familiar`Skeleton of Crimbo Past`) && get$2("_knuckleboneDrops") < 100,
+  available: _ref11 => {
+    var valueAtEndOfDay = _ref11.valueAtEndOfDay;
+    return !valueAtEndOfDay && have$R($familiar`Skeleton of Crimbo Past`) && get$2("_knuckleboneDrops") < 100;
+  },
   value: () => garboKnuckleboneValue() * 0.1
 });
 var stickerWeapons = $items`scratch 'n' sniff sword, scratch 'n' sniff crossbow`.map(item => new BonusGear(item, {
   outcomes: ["win", "run"],
   requireOwned: false,
-  modes: [].concat(_toConsumableArray(FREE_MODES), [BonusEquipMode.BARF]),
+  available: _ref12 => {
+    var valueAtEndOfDay = _ref12.valueAtEndOfDay;
+    return !valueAtEndOfDay;
+  },
   value: () => {
     // Charge sticker consumption outside meat targets, where they are most valuable.
     return -sum($slots`sticker1, sticker2, sticker3`, slot => kolmafia.mallPrice(kolmafia.equippedItem(slot)) / 20);
@@ -26999,8 +27108,7 @@ var sneegleebs = $items`KoL Con 13 snowglobe, can of mixed everything`.map(item 
     return item === $item`KoL Con 13 snowglobe` ? sneegleebBonus : sneegleebBonus / 2;
   }
 }));
-function toyCupidBow(outfit) {
-  var adventure = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : FarmingStrategy.location;
+function toyCupidBow(outfit, adventure) {
   var familiar = outfit.familiar;
   if (!familiar || !have$g()) return new Map();
   // After the drop, only the bow's familiar experience can justify wearing it.
@@ -27013,7 +27121,7 @@ function toyCupidBow(outfit) {
 var CUP_OF_THIRTEENS_DROPS = POSSIBLE_SNEEGLEEB_DROPS.filter(item => item.inebriety);
 var cupOfThirteensBonus;
 var cupOfThirteens = new BonusGear($item`Cup of 13s`, {
-  modes: LIMITED_DROP_MODES,
+  available: valueLimitedDrops,
   value: () => {
     var _cupOfThirteensBonus;
     var dropsToday = get$2("_cupOf13sDrops");
@@ -27029,13 +27137,23 @@ var cupOfThirteens = new BonusGear($item`Cup of 13s`, {
     return cupOfThirteensBonus[1] / chargeRequired;
   }
 });
-var BONUS_GEAR = [mafiaThumbRing, luckyGoldRing, mrCheengsSpectacles, portableLaughingStock, mrScreegesSpectacles, cinchoDeMayo, pantogramPants, bagOfManyConfections].concat(_toConsumableArray(stickerWeapons), [powerGlove], _toConsumableArray(sneegleebs), [bindlestocking, simpleTargetCrits, batWings, cupOfThirteens, mobius, pantsgiving, sweatpants, shavingBonus, snowSuit, mayflowerBouquet, magnifyingGlass, juneCleaver$1], _toConsumableArray(rakes), [aviatorGoggles, skeletonCane]);
-function bonusGear(mode) {
-  var options = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-  // Ordinary free fights do not charge the glass. Pygmies use its instance
-  // directly because bowls of scorpions are an exception.
-  var gear = BONUS_GEAR.filter(bonusGear => bonusGear !== magnifyingGlass || mode === BonusEquipMode.BARF);
-  return bonusGearValues(gear, mode, options);
+var bonusGearSets = {
+  common: [mafiaThumbRing, luckyGoldRing, mrCheengsSpectacles, portableLaughingStock, mrScreegesSpectacles, cinchoDeMayo, pantogramPants, bagOfManyConfections].concat(_toConsumableArray(stickerWeapons), [powerGlove], _toConsumableArray(sneegleebs), [cupOfThirteens, pantsgiving, sweatpants, shavingBonus, snowSuit, mayflowerBouquet, magnifyingGlass, juneCleaver$1], _toConsumableArray(rakes), [aviatorGoggles, skeletonCane]),
+  farming: [bindlestocking, batWings, mobius],
+  meatTarget: [mafiaPointerFingerRing]
+};
+function bonusGear(values) {
+  var _ref13 = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {},
+    _ref13$extraBonusGear = _ref13.extraBonusGear,
+    extraBonusGear = _ref13$extraBonusGear === void 0 ? [] : _ref13$extraBonusGear,
+    simulate = _ref13.simulate,
+    slot = _ref13.slot,
+    outcomes = _ref13.outcomes;
+  return new Map([].concat(_toConsumableArray(bonusGearSets.common), _toConsumableArray(extraBonusGear)).filter(gear => (!simulate || !gear.circumstantial) && (!slot || kolmafia.toSlot(gear.item) === slot)).flatMap(gear => {
+    var value = gear.value(values, outcomes);
+    // An explicit zero or negative bonus still matters to the outfit.
+    return value === null ? [] : [[gear.item, value]];
+  }));
 }
 
 var luckySourceTasks = [{
@@ -27099,14 +27217,18 @@ function dropsValueFunction(drops) {
     return quantity * garboValue(item);
   }) / sumNumbers(_toConsumableArray(drops.values()));
 }
-function chooseBjorn(mode, familiar) {
-  var sim = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : false;
+function chooseBjorn(familiar, values) {
+  var _ref3 = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {},
+    _ref3$simulate = _ref3.simulate,
+    simulate = _ref3$simulate === void 0 ? false : _ref3$simulate,
+    _ref3$outcomes = _ref3.outcomes,
+    outcomes = _ref3$outcomes === void 0 ? "win" : _ref3$outcomes;
   var leprechaunMultiplier = findLeprechaunMultiplier(familiar);
   var fairyMultiplier = findFairyMultiplier(familiar);
-  var ignoreLimitedDrops = sim || !LIMITED_DROP_MODES.includes(mode);
-  var meatValue = modeValueOfMeat(mode);
-  var itemValue = modeValueOfItem(mode);
-  var _map = [meatValue * (2 * leprechaunMultiplier + Math.sqrt(leprechaunMultiplier)) + itemValue * (fairyMultiplier + Math.sqrt(fairyMultiplier) / 2), meatValue, itemValue].map(value => Math.round(value * 1000) / 1000),
+  var ignoreLimitedDrops = simulate || !valueLimitedDrops(values);
+  var meatDropValue = values.meatDropValue,
+    itemDropValue = values.itemDropValue;
+  var _map = [meatDropValue * (2 * leprechaunMultiplier + Math.sqrt(leprechaunMultiplier)) + itemDropValue * (fairyMultiplier + Math.sqrt(fairyMultiplier) / 2), meatDropValue, itemDropValue].map(value => Math.round(value * 1000) / 1000),
     _map2 = _slicedToArray(_map, 3),
     weightCoefficient = _map2[0],
     meatCoefficient = _map2[1],
@@ -27130,59 +27252,59 @@ function chooseBjorn(mode, familiar) {
   }
   return {
     familiar: result.familiar,
-    value: valueRider(result, modifierValueFunction, dropsValueFunction, ignoreLimitedDrops)
+    value: combatOutcomeWeight(outcomes, ["win"]) * valueRider(result, modifierValueFunction, dropsValueFunction, ignoreLimitedDrops)
   };
 }
+function applyBjorn(outfit, choice) {
+  var _outfit$avoid;
+  var _ref4 = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {},
+    _ref4$bjornalike = _ref4.bjornalike,
+    bjornalike = _ref4$bjornalike === void 0 ? bestBjornalike(outfit) : _ref4$bjornalike,
+    _ref4$forceEquip = _ref4.forceEquip,
+    forceEquip = _ref4$forceEquip === void 0 ? false : _ref4$forceEquip;
+  if (!bjornalike) return;
+  outfit.setBonus(bjornalike, choice.value);
+  if (forceEquip) outfit.equip(bjornalike);
+  (_outfit$avoid = outfit.avoid).push.apply(_outfit$avoid, _toConsumableArray($items`Buddy Bjorn, Crown of Thrones`.filter(item => item !== bjornalike)));
+  if (bjornalike === $item`Buddy Bjorn`) outfit.bjornify(choice.familiar);else outfit.enthrone(choice.familiar);
+}
 
-function meatTargetOutfit(spec, adventureArgument) {
-  cleaverCheck();
-  validateGarbageFoldable(spec);
-  var outfit = Outfit.from(spec, new Error(`Failed to construct outfit from spec ${JSON.stringify(spec)}`));
-  var _toAdventure = toAdventure(adventureArgument ?? $location.none),
-    location = _toAdventure.location,
-    parsedTarget = _toAdventure.target;
-  var target = parsedTarget instanceof kolmafia.Monster ? parsedTarget : globalOptions.target;
-  var isCopyTarget = target === globalOptions.target;
-  kolmafia.setLocation(location);
-  if (location === $location`Crab Island`) {
-    var meat = kolmafia.meatDrop($monster`giant giant crab`) + songboomMeat();
-    outfit.modifier.push(`${meat / 100} Meat Drop`, "-tie");
-  } else if (target === $monster`Knob Goblin Embezzler` && have$R($effect`Lucky!`)) {
-    var _meat = kolmafia.meatDrop($monster`Knob Goblin Embezzler`) + songboomMeat();
-    outfit.modifier.push(`${_meat / 100} Meat Drop`, "-tie");
-  } else {
-    if (targetingMeat()) {
-      outfit.modifier.push(`${modeValueOfMeat(BonusEquipMode.MEAT_TARGET)} Meat Drop`, "-tie");
-    } else if (globalOptions.target.attributes.includes("FREE")) {
-      outfit.modifier.push("-tie");
-    }
+function meatTargetOutfit(adventureArgument) {
+  var spec = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+  var adventure = toAdventure(adventureArgument);
+  var location = adventure.location,
+    target = adventure.target;
+  var outfit = createOutfit(location, spec);
+  var baseValues = adventureValues(target);
+  var monsters = baseValues.monsters,
+    meatDropValue = baseValues.meatDropValue;
+  var isCopyTarget = (monsters.get(globalOptions.target) ?? 0) > 0;
+  var meatTarget = meatDropValue * 100 > 250;
+  var values = _objectSpread2(_objectSpread2({}, baseValues), {}, {
+    valueAtEndOfDay: meatTarget
+  });
+  applyDropValues(outfit, values);
+  if (location !== $location`Crab Island` && !(target === $monster`Knob Goblin Embezzler` && have$R($effect`Lucky!`))) {
     if (nextWeekReady()) {
       outfit.equip($item`legendary seal-clubbing club`);
     }
-    if (!have$R($effect`Everything Looks Purple`) && (location === null || location === void 0 ? void 0 : location.environment) !== Environment.Underwater && !shouldRedigitize()) {
+    if (!have$R($effect`Everything Looks Purple`) && !underwater(location) && !shouldRedigitize()) {
       // Blowing the purple candle grants Everything Looks Purple
       if (outfit.equip($item`Roman Candelabra`)) {
         outfit.equip($item`black sunglasses`);
       }
     }
   }
-  applyCheeseBonus(outfit, targetingMeat() ? BonusEquipMode.MEAT_TARGET : BonusEquipMode.FREE);
+  applyCheeseBonus(outfit, values);
   outfit.avoid.push($item`cheap sunglasses`); // Even if we're adventuring in Barf Mountain itself, these are bad
   var familiarNeedsToBreathe = familiarSlotNeededForBreathing(location);
-  outfit.familiar ?? (outfit.familiar = targetingMeat() ? familiarNeedsToBreathe ? underwaterMeatFamiliar() : meatFamiliar() : freeFightFamiliar({
-    location,
-    target
-  }, {
+  outfit.familiar ?? (outfit.familiar = meatTarget ? familiarNeedsToBreathe ? underwaterMeatFamiliar() : meatFamiliar() : freeFightFamiliar(adventure, {
     mode: isCopyTarget ? "target" : "free",
     equipmentForced: familiarNeedsToBreathe || !outfit.canEquip($item`toy Cupid bow`)
   }));
   if (isCopyTarget) outfit.afterDress(() => tuneSnapper("target"));
-
-  // Opening a big red present grants Everything Looks Red
-  if (outfit.familiar === $familiar`Crimbo Shrub` && canOpenRedPresent()) {
-    outfit.equip($item`black sunglasses`);
-  }
-  var bjornChoice = chooseBjorn(targetingMeat() ? BonusEquipMode.MEAT_TARGET : BonusEquipMode.FREE, outfit.familiar);
+  equipRedPresentSunglasses(outfit);
+  var bjornChoice = chooseBjorn(outfit.familiar, values);
   if (underwater(location)) {
     // The bjornalike is force-equipped below, so claim the hat or back slot for breathing gear first
     if (!getActiveEffects().some(e => kolmafia.booleanModifier(e, "Adventure Underwater"))) {
@@ -27202,27 +27324,17 @@ function meatTargetOutfit(spec, adventureArgument) {
       jillcandle: "ultraviolet"
     });
   }
-  useUPCsIfNeeded(outfit);
-  outfit.addBonuses(bonusGear(targetingMeat() ? BonusEquipMode.MEAT_TARGET : BonusEquipMode.FREE));
-  outfit.addBonuses(toyCupidBow(outfit, adventureArgument));
-  var bjornalike = bestBjornalike(outfit);
+  useUPCsIfNeeded(outfit, values);
+  outfit.addBonuses(bonusGear(values, {
+    extraBonusGear: meatTarget ? bonusGearSets.meatTarget : []
+  }));
+  outfit.addBonuses(toyCupidBow(outfit, adventure));
   if (location === getLocation() && turnsLeftOnQuest(false) === 1 && haveBooze()) {
     outfit.addBonus($item`Guzzlr pants`, expectedReward(true) - expectedReward(false));
   }
-  if (bjornalike) {
-    outfit.setBonus(bjornalike, bjornChoice.value);
-    outfit.equip(bjornalike);
-    var other = $items`Buddy Bjorn, Crown of Thrones`.filter(i => i !== bjornalike)[0];
-    outfit.avoid.push(other);
-    switch (bjornalike) {
-      case $item`Buddy Bjorn`:
-        outfit.bjornify(bjornChoice.familiar);
-        break;
-      case $item`Crown of Thrones`:
-        outfit.enthrone(bjornChoice.familiar);
-        break;
-    }
-  }
+  applyBjorn(outfit, bjornChoice, {
+    forceEquip: true
+  });
   outfit.setModes({
     snowsuit: "nose",
     parka: "kachungasaur",
@@ -27242,9 +27354,7 @@ function embezzlerFights() {
 }
 var embezzlerFightTask = {
   name: "Fight Lucky Embezzler",
-  outfit: () => meatTargetOutfit(sober() ? {} : {
-    equip: $items`Drunkula's wineglass`
-  }, {
+  outfit: () => meatTargetOutfit({
     location: $location`Cobb's Knob Treasury`,
     target: $monster`Knob Goblin Embezzler`
   }),
@@ -27269,7 +27379,10 @@ function usingThumbRing() {
   if (cachedUsingThumbRing === null) {
     // Select accessories before valuation: Pantsgiving and other gear ask for
     // this turn estimate themselves. Use stable bonuses for the all-day forecast.
-    var gear = bonusGear(BonusEquipMode.BARF, {
+    var values = adventureValues(FarmingStrategy.location);
+    var meatDropValue = values.meatDropValue;
+    var gear = bonusGear(values, {
+      extraBonusGear: bonusGearSets.farming,
       slot: $slot`acc1`,
       simulate: true
     });
@@ -27281,7 +27394,7 @@ function usingThumbRing() {
 
     // Mafia resolves env()/zone()/loc() modifiers against the last location
     // set, so restore it or unrelated gear is priced against this one.
-    var meatAccessories = withLocation(FarmingStrategy.location, () => kolmafia.Item.all().filter(item => have$R(item) && kolmafia.toSlot(item) === $slot`acc1` && get$1("Meat Drop", item) > 0).map(item => [item, get$1("Meat Drop", item) * FarmingStrategy.meatDropValue()]));
+    var meatAccessories = withLocation(FarmingStrategy.location, () => kolmafia.Item.all().filter(item => have$R(item) && kolmafia.toSlot(item) === $slot`acc1` && get$1("Meat Drop", item) > 0).map(item => [item, get$1("Meat Drop", item) * meatDropValue]));
     var accessoryValues = new Map(accessoryBonuses);
     var _iterator = _createForOfIteratorHelper(meatAccessories),
       _step;
@@ -27405,6 +27518,11 @@ function timeToMeatify() {
 }
 function canOpenRedPresent() {
   return have$R($familiar`Crimbo Shrub`) && !have$R($effect`Everything Looks Red`) && !have$R($skill`Free-For-All`) && !(safeToAttemptBullseye() && canBullseye()) && get$2("shrubGifts") === "meat" && sober();
+}
+function equipRedPresentSunglasses(outfit) {
+  if (outfit.familiar === $familiar`Crimbo Shrub` && canOpenRedPresent()) {
+    outfit.equip($item`black sunglasses`);
+  }
 }
 
 /**
@@ -28148,22 +28266,26 @@ function stillsuitBonus() {
 }
 
 var famExpValue = new Map([[$familiar`Chest Mimic`, () => $familiar`Chest Mimic`.experience < mimicExperienceNeeded(true) ? MEAT_TARGET_MULTIPLIER() * get$2("valueOfAdventure") / 50 : 0], [$familiar`Pocket Professor`, () => $familiar`Pocket Professor`.experience < 400 && (!get$2("_thesisDelivered") || !globalOptions.ascend) ? 11 * get$2("valueOfAdventure") / 200 : 0], [$familiar`Grey Goose`, () => $familiar`Grey Goose`.experience < 400 && (!get$2("_meatifyMatterUsed") || !globalOptions.ascend) ? experienceChargingValue($familiar`Grey Goose`, "free") : 0]]);
-function freeFightOutfit() {
+function freeFightOutfit(adventureArgument) {
   var _MonodentOfTheSea$wav, _options$familiarOpti;
-  var spec = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
-  var adventure = arguments.length > 1 ? arguments[1] : undefined;
+  var spec = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
   var options = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {};
-  cleaverCheck();
-  var _toAdventure = toAdventure(adventure),
-    location = _toAdventure.location,
-    wanderTarget = _toAdventure.wanderTarget;
-  kolmafia.setLocation(location);
-  var computedSpec = computeOutfitSpec(spec, location);
+  var adventure = toAdventure(adventureArgument);
+  var location = adventure.location,
+    target = adventure.target,
+    wanderTarget = adventure.wanderTarget;
+  var computedSpec = computeOutfitSpec(location, spec);
   if (wanderTarget && wanderTarget.familiar !== $familiar.none) {
     computedSpec.familiar = wanderTarget.familiar;
   }
-  validateGarbageFoldable(computedSpec);
-  var outfit = Outfit.from(computedSpec, new Error(`Failed to construct outfit from spec ${JSON.stringify(spec)}!`));
+  var outfit = createOutfit(location, computedSpec);
+  var avoidTrackedDrops = location === $location`The Deep Machine Tunnels`;
+  var values = _objectSpread2(_objectSpread2({}, adventureValues(target, {
+    freeFight: true
+  })), {}, {
+    countsAsTurnForGear: options.countsAsTurnForGear ?? false,
+    avoidTrackedDrops
+  });
   if (wanderTarget) {
     if (wanderTarget.peridotMonster !== $monster.none) {
       outfit.equip($item`Peridot of Peril`);
@@ -28181,29 +28303,31 @@ function freeFightOutfit() {
   var requiredFamiliar = outfit.familiar;
   var outcomes = options.outcomes ?? (((_options$familiarOpti = options.familiarOptions) === null || _options$familiarOpti === void 0 ? void 0 : _options$familiarOpti.mode) === "run" ? "run" : "win");
   var winWeight = combatOutcomeWeight(outcomes, ["win"]);
+  applyDropValues(outfit, values, {
+    winWeight
+  });
   outfit.familiar ?? (outfit.familiar = freeFightFamiliar(adventure, computeFamiliarMenuOptions(_objectSpread2(_objectSpread2({}, options.familiarOptions), {}, {
     outcomes
   }), options.duplicate ?? false, outfit)));
-
-  // Opening a big red present grants Everything Looks Red
-  if (outfit.familiar === $familiar`Crimbo Shrub` && canOpenRedPresent()) {
-    outfit.equip($item`black sunglasses`);
-  }
-  var mode = location === $location`The Deep Machine Tunnels` ? BonusEquipMode.DMT : BonusEquipMode.FREE;
+  equipRedPresentSunglasses(outfit);
   if (outfit.familiar !== $familiar`Patriotic Eagle`) {
     var familiarExpValue = (undelay(famExpValue.get(outfit.familiar)) ?? 0) * winWeight;
     outfit.modifier.push(familiarExpValue ? `${familiarExpValue} Familiar Experience` : "Familiar Weight");
   }
-  var bjornChoice = chooseBjorn(mode, outfit.familiar);
-  if (get$2("_vampyreCloakeFormUses") < 10) {
-    outfit.setBonus($item`vampyric cloake`, 500);
-  }
-  outfit.addBonuses(bonusGear(mode, {
+  var bjornChoice = chooseBjorn(outfit.familiar, values, {
     outcomes
+  });
+  var cloake = $item`vampyric cloake`;
+  if (get$2("_vampyreCloakeFormUses") < 10 && outfit.canEquip(cloake)) {
+    outfit.setBonus(cloake, effectValue($effect`Wolfish Form`, 1));
+  }
+  outfit.addBonuses(bonusGear(values, {
+    outcomes,
+    extraBonusGear: options.extraBonusGear
   }));
-  applyCheeseBonus(outfit, mode);
+  applyCheeseBonus(outfit, values);
   outfit.setBonus($item`tiny stillsuit`, stillsuitBonus());
-  if (mode !== BonusEquipMode.DMT) {
+  if (!avoidTrackedDrops) {
     if (requiredFamiliar && options.combatCount !== undefined && !outfit.haveEquipped($item`toy Cupid bow`) && shouldAvoidTemporaryCupidBowSwap(requiredFamiliar, options.combatCount)) {
       outfit.avoid.push($item`toy Cupid bow`);
     } else {
@@ -28214,26 +28338,17 @@ function freeFightOutfit() {
     outfit.addBonus($item`Guzzlr pants`, (expectedReward(true) - expectedReward(false)) * winWeight);
   }
   var bjornalike = $items`Crown of Thrones, Buddy Bjorn`.find(item => outfit.canEquip(item));
-  if (bjornalike) {
-    outfit.setBonus(bjornalike, bjornChoice.value * winWeight);
-    var other = $items`Buddy Bjorn, Crown of Thrones`.filter(i => i !== bjornalike)[0];
-    outfit.avoid.push(other);
-    switch (bjornalike) {
-      case $item`Buddy Bjorn`:
-        outfit.bjornify(bjornChoice.familiar);
-        break;
-      case $item`Crown of Thrones`:
-        outfit.enthrone(bjornChoice.familiar);
-        break;
-    }
-  }
+  applyBjorn(outfit, bjornChoice, {
+    bjornalike: bjornalike ?? null
+  });
   outfit.setModes({
     snowsuit: "nose",
     parka: "dilophosaur"
   });
   return outfit;
 }
-function computeOutfitSpec(spec, location) {
+function computeOutfitSpec(location) {
+  var spec = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
   return _objectSpread2(_objectSpread2({}, spec), {}, {
     equip: [].concat(_toConsumableArray(spec.equip ?? []), _toConsumableArray(wanderer().getEquipment(location)))
   });
@@ -28272,7 +28387,7 @@ function runSpec(requirement, run) {
 function crateOutfit(requirement, run, location, familiar) {
   var spec = runSpec(requirement, run);
   if (familiar) spec.familiar = familiar;
-  return freeFightOutfit(spec, location, {
+  return freeFightOutfit(location, spec, {
     familiarOptions: {
       canChooseMacro: false
     }
@@ -28412,7 +28527,7 @@ var ExtrovermectinSetup = {
     outfit: () => {
       var _banish$requirement;
       var banish = getBunnyBanish();
-      return freeFightOutfit(runSpec(((_banish$requirement = banish.requirement) === null || _banish$requirement === void 0 ? void 0 : _banish$requirement.call(banish)) ?? new Requirement([], {}), banish.run), $location`The Dire Warren`, {
+      return freeFightOutfit($location`The Dire Warren`, runSpec(((_banish$requirement = banish.requirement) === null || _banish$requirement === void 0 ? void 0 : _banish$requirement.call(banish)) ?? new Requirement([], {}), banish.run), {
         familiarOptions: {
           canChooseMacro: false,
           allowAttackFamiliars: false
@@ -29234,9 +29349,9 @@ function mimicEggDonation() {
   }, {
     name: `Harvest mimic eggs`,
     adventure: donation.monster,
-    outfit: () => freeFightOutfit({
+    outfit: () => freeFightOutfit(donation.monster, {
       familiar: $familiar`Chest Mimic`
-    }, donation.monster),
+    }),
     ready: () => canReminisce(donation.monster) && (!!escape || donation.monster.attributes.includes("FREE")) && $familiar`Chest Mimic`.experience > 50,
     completed: () => get$2("_mimicEggsObtained") >= 11 || get$2("_mimicEggsDonated") >= 3 || eggMonsters().has(donation.monster),
     do: () => reminisce(donation.monster),
@@ -30135,9 +30250,9 @@ function doCandyTrick() {
       if (!hat) {
         throw new Error("We thought we had an appropriate hat for tricking, but we did not.");
       }
-      return freeFightOutfit({
+      return freeFightOutfit($location`Trick-or-Treating`, {
         hat
-      }, $location`Trick-or-Treating`);
+      });
     },
     combat: new GarboStrategy(() => Macro.basicCombat()),
     spendsTurn: false
@@ -30165,7 +30280,7 @@ var DEFAULT_FREE_FIGHT_TASK = {
 function freeFightTask(fragment) {
   var outfit = _ref => {
     var adventure = _ref.adventure;
-    return freeFightOutfit({}, adventure);
+    return freeFightOutfit(adventure);
   };
   return _objectSpread2(_objectSpread2({
     outfit
@@ -30199,7 +30314,7 @@ function prepareParty() {
   }
 }
 
-var _excluded = ["equip", "prepare"];
+var _excluded = ["equip", "usesBowl", "prepare"];
 var pygmyBanishHandlers = [{
   pygmy: $monster`pygmy bowler`,
   skill: $skill`Snokebomb`,
@@ -30257,6 +30372,8 @@ var UnlockHiddenTavernTask = {
 function pygmyTask(_ref3) {
   var _ref3$equip = _ref3.equip,
     equip = _ref3$equip === void 0 ? [] : _ref3$equip,
+    _ref3$usesBowl = _ref3.usesBowl,
+    usesBowl = _ref3$usesBowl === void 0 ? true : _ref3$usesBowl,
     _ref3$prepare = _ref3.prepare,
     _prepare = _ref3$prepare === void 0 ? () => {
       kolmafia.retrieveItem(bowl);
@@ -30272,14 +30389,15 @@ function pygmyTask(_ref3) {
     combat: new GarboStrategy(pygmyMacro),
     outfit: _ref4 => {
       var adventure = _ref4.adventure;
-      return freeFightOutfit({
+      return freeFightOutfit(adventure, {
         equip: undelay(equip),
         avoid: $items`Staff of Queso Escusado, stinky cheese sword`,
-        bonuses: new Map([[$item`garbage sticker`, 100]].concat(_toConsumableArray(bonusGearValues([magnifyingGlass], BonusEquipMode.FREE))))
-      }, adventure, {
+        bonuses: new Map([[$item`garbage sticker`, 100]])
+      }, {
         familiarOptions: {
           canChooseMacro: false
-        }
+        },
+        countsAsTurnForGear: undelay(usesBowl)
       });
     },
     prepare: () => {
@@ -30312,11 +30430,12 @@ var PygmyFightTasks = [pygmyTask({
       kolmafia.retrieveItem(item);
     }
   },
-  // Preserve the initial stage's original outfit rather than the later orb/saber setup.
-  outfit: () => freeFightOutfit({}, {
-    location: alley,
-    target: drunk
-  }),
+  outfit: _ref7 => {
+    var adventure = _ref7.adventure;
+    return freeFightOutfit(adventure, {}, {
+      countsAsTurnForGear: true
+    });
+  },
   combatCount: () => clamp(9 - get$2("_drunkPygmyBanishes"), 0, 9)
 }), pygmyTask({
   name: "Drunk Pygmy (Tenth, Save Orb Prediction)",
@@ -30347,6 +30466,7 @@ var PygmyFightTasks = [pygmyTask({
     1387: 2
   },
   equip: [saber],
+  usesBowl: () => !saberFriends(),
   tentacle: false,
   combatCount: () => Math.max(0, 5 - get$2("_saberForceUses")) * 3 + get$2("_saberForceMonsterCount") + 1
 }), pygmyTask({
@@ -30403,10 +30523,10 @@ var ThesisTask = {
   mapSafe: molemanReady,
   ready: () => sober() && kolmafia.myAdventures() > 0 && !have$R($effect`Feeling Lost`) && have$R($familiar`Pocket Professor`) && $familiar`Pocket Professor`.experience >= 400,
   completed: () => get$2("_thesisDelivered"),
-  outfit: () => freeFightOutfit({
+  outfit: () => freeFightOutfit(molemanReady() ? $monster`Moleman` : thesisPlan().location, {
     modifier: ["100 Muscle"],
     familiar: $familiar`Pocket Professor`
-  }, molemanReady() ? $monster`Moleman` : thesisPlan().location),
+  }),
   prepare: () => {
     var _thesisPlan = thesisPlan(),
       location = _thesisPlan.location,
@@ -30588,7 +30708,7 @@ function shadowRiftTasks() {
     choices: commonChoices,
     outfit: _ref2 => {
       var adventure = _ref2.adventure;
-      var outfit = freeFightOutfit(forcer.spec, adventure);
+      var outfit = freeFightOutfit(adventure, forcer.spec);
       // freeFightOutfit defaults the parka to dilophosaur.
       outfit.setModes(forcer.spec.modes ?? {});
       return outfit;
@@ -30658,9 +30778,9 @@ function sealsAvailable() {
 }
 var tearawayPantsFreeFightOutfit = _ref2 => {
   var adventure = _ref2.adventure;
-  return freeFightOutfit({
+  return freeFightOutfit(adventure, {
     bonuses: new Map([[$item`tearaway pants`, get$2("valueOfAdventure") * plantsAdventureChance()]])
-  }, adventure, {
+  }, {
     familiarOptions: {
       canChooseMacro: false,
       allowAttackFamiliars: false
@@ -30738,7 +30858,7 @@ var GRIMACIA_TASK = {
       var _spec$equip;
       (_spec$equip = spec.equip) === null || _spec$equip === void 0 || _spec$equip.push(bestPickpocketItem);
     }
-    return freeFightOutfit(spec, adventure, {
+    return freeFightOutfit(adventure, spec, {
       familiarOptions: {
         canChooseMacro: false
       }
@@ -30768,9 +30888,9 @@ freeFightTask({
   },
   outfit: _ref5 => {
     var adventure = _ref5.adventure;
-    return freeFightOutfit(have$R($familiar`Robortender`) ? {
+    return freeFightOutfit(adventure, have$R($familiar`Robortender`) ? {
       familiar: $familiar`Robortender`
-    } : {}, adventure, {
+    } : {}, {
       combatCount: remainingLocketFights()
     });
   },
@@ -30895,7 +31015,7 @@ freeFightTask({
   adventure: $location`The Red Zeppelin`,
   outfit: _ref6 => {
     var adventure = _ref6.adventure;
-    return freeFightOutfit({}, adventure, {
+    return freeFightOutfit(adventure, {}, {
       familiarOptions: {
         canChooseMacro: false,
         allowAttackFamiliars: false
@@ -30927,9 +31047,9 @@ freeFightTask({
   completed: () => get$2("_voidFreeFights") >= 5,
   outfit: _ref7 => {
     var adventure = _ref7.adventure;
-    return freeFightOutfit({
+    return freeFightOutfit(adventure, {
       equip: $items`cursed magnifying glass`
-    }, adventure);
+    });
   },
   tentacle: false,
   combatCount: () => Math.max(0, 5 - get$2("_voidFreeFights"))
@@ -30950,9 +31070,9 @@ freeFightTask({
   combat: new GarboStrategy(() => have$R($item`protonic accelerator pack`) ? Macro.ghostBustin() : Macro.basicCombat()),
   outfit: _ref0 => {
     var adventure = _ref0.adventure;
-    return freeFightOutfit({
+    return freeFightOutfit(adventure, {
       back: have$R($item`protonic accelerator pack`) ? $item`protonic accelerator pack` : []
-    }, adventure);
+    });
   },
   tentacle: true
 }), freeFightTask({
@@ -30970,9 +31090,9 @@ freeFightTask({
   },
   outfit: _ref10 => {
     var adventure = _ref10.adventure;
-    return freeFightOutfit({
+    return freeFightOutfit(adventure, {
       offhand: $item`Kramco Sausage-o-Matic™`
-    }, adventure);
+    });
   },
   choices: _ref11 => {
     var adventure = _ref11.adventure;
@@ -31064,9 +31184,9 @@ freeFightTask({
   effects: () => 11 / 200 * garboValue($item`eldritch ichor`) > kolmafia.mallPrice($item`crappy waiter disguise`) ? [$effect`Crappily Disguised as a Waiter`] : [],
   outfit: _ref12 => {
     var adventure = _ref12.adventure;
-    return freeFightOutfit({
+    return freeFightOutfit(adventure, {
       bonuses: new Map($items`eldritch hat, eldritch pants, eldritch hammer`.map(item => [item, 11 / 200 * garboValue($item`eldritch effluvium`)]))
-    }, adventure, {
+    }, {
       familiarOptions: {
         canChooseMacro: false
       }
@@ -31102,14 +31222,14 @@ freeFightTask({
   combat: new GarboStrategy(() => Macro.trySkill($skill`Curse of Marinara`).trySkill($skill`Shell Up`).trySkill($skill`Shadow Noodles`).trySkill($skill`Entangling Noodles`).trySkill($skill`Summon Love Gnats`).trySkill($skill`Frost Bite`).trySkill($skill`Soul Bubble`).tryItem($item`Rain-Doh blue balls`).skill($skill`Blow a Robo-Kiss`).repeat()),
   outfit: _ref15 => {
     var adventure = _ref15.adventure;
-    return freeFightOutfit({
+    return freeFightOutfit(adventure, {
       back: $items`unwrapped knock-off retro superhero cape`,
       modes: {
         retrocape: ["robot", "kiss"]
       },
       avoid: $items`mutant crown, mutant arm, mutant legs, shield of the Skeleton Lord`,
       modifier: kolmafia.numericModifier("Monster Level") >= 50 ? "-7 Monster Level" : "-Monster Level" // Above 50 ML, monsters resist stuns.
-    }, adventure, {
+    }, {
       familiarOptions: {
         canChooseMacro: false,
         includeExperienceFamiliars: false // Experience familiars have a high modifier value for fam exp, causing us to not wear -ML
@@ -31149,10 +31269,10 @@ freeFightTask({
   combat: new GarboStrategy(() => Macro.trySkill($skill`Curse of Marinara`).trySkill($skill`Conspiratorial Whispers`).trySkill($skill`Shadow Noodles`).externalIf(get$2("glitchItemImplementationCount") * kolmafia.itemAmount($item`[glitch season reward name]`) >= 400, Macro.item([$item`gas can`, $item`gas can`])).externalIf(get$2("lovebugsUnlocked"), Macro.trySkill($skill`Summon Love Gnats`).trySkill($skill`Summon Love Mosquito`)).tryItem($item`train whistle`).trySkill($skill`Micrometeorite`).tryItem($item`Time-Spinner`).tryItem($item`little red book`).tryItem($item`Rain-Doh blue balls`).tryItem($item`Rain-Doh indigo cup`).trySkill($skill`Entangling Noodles`).trySkill($skill`Frost Bite`).kill()),
   outfit: _ref16 => {
     var adventure = _ref16.adventure;
-    return freeFightOutfit({
+    return freeFightOutfit(adventure, {
       modifier: ["1000 mainstat"],
       avoid: $items`mutant crown, mutant arm, mutant legs, shield of the Skeleton Lord`
-    }, adventure, {
+    }, {
       familiarOptions: {
         canChooseMacro: false
       }
@@ -31193,9 +31313,9 @@ freeFightTask({
     var clubs = kolmafia.Item.all().filter(i => have$R(i) && kolmafia.canEquip(i) && kolmafia.itemType(i) === "club");
     var club = clubs.find(i => kolmafia.weaponHands(i) === 1) ?? clubs.find(i => kolmafia.weaponHands(i) === 2) ?? $item`seal-clubbing club`;
     kolmafia.retrieveItem(club);
-    return freeFightOutfit({
+    return freeFightOutfit(adventure, {
       weapon: club
-    }, adventure);
+    });
   },
   combat: new GarboStrategy(() => Macro.startCombat().trySkill($skill`Furious Wallop`).trySkillRepeat($skill`Lunging Thrust-Smack`, $skill`Thrust-Smack`, $skill`Lunge Smack`).attack().repeat()),
   combatCount: sealsAvailable,
@@ -31209,7 +31329,7 @@ freeFightTask({
   do: () => kolmafia.use($item`BRICKO ooze`),
   outfit: _ref20 => {
     var adventure = _ref20.adventure;
-    return freeFightOutfit({}, adventure, {
+    return freeFightOutfit(adventure, {}, {
       familiarOptions: {
         canChooseMacro: false
       }
@@ -31237,10 +31357,10 @@ freeFightTask({
   // god lob equipment, then stats
   outfit: _ref21 => {
     var adventure = _ref21.adventure;
-    return freeFightOutfit({
+    return freeFightOutfit(adventure, {
       familiar: $familiar`God Lobster`,
       bonuses: new Map([[$item`God Lobster's Scepter`, 1000], [$item`God Lobster's Ring`, 2000], [$item`God Lobster's Rod`, 3000], [$item`God Lobster's Robe`, 4000], [$item`God Lobster's Crown`, 5000]])
-    }, adventure);
+    });
   },
   combatCount: () => clamp(3 - get$2("_godLobsterFights"), 0, 3),
   tentacle: false
@@ -31278,9 +31398,9 @@ freeFightTask({
   combat: new GarboStrategy(() => Macro.externalIf(garboValue($item`abstraction: certainty`) >= garboValue($item`abstraction: thought`), Macro.if_($monster`Perceiver of Sensations`, Macro.tryItem($item`abstraction: thought`))).externalIf(garboValue($item`abstraction: joy`) >= garboValue($item`abstraction: action`), Macro.if_($monster`Thinker of Thoughts`, Macro.tryItem($item`abstraction: action`))).externalIf(garboValue($item`abstraction: motion`) >= garboValue($item`abstraction: sensation`), Macro.if_($monster`Performer of Actions`, Macro.tryItem($item`abstraction: sensation`))).basicCombat()),
   outfit: _ref22 => {
     var adventure = _ref22.adventure;
-    return freeFightOutfit({
+    return freeFightOutfit(adventure, {
       familiar: have$R($familiar`Machine Elf`) ? $familiar`Machine Elf` : $familiar`Comma Chameleon`
-    }, adventure);
+    });
   },
   tentacle: false,
   // Marked like this as 2 DMT fights get overriden by tentacles (could add +1 combat)
@@ -31317,10 +31437,10 @@ freeFightTask({
   combat: new GarboStrategy(() => Macro.tryHaveSkill($skill`Feel Pride`).basicCombat()),
   outfit: _ref24 => {
     var adventure = _ref24.adventure;
-    return freeFightOutfit({
+    return freeFightOutfit(adventure, {
       modifier: get$2("_questPartyFairQuest") === "trash" ? ["100 Item Drop"] : get$2("_questPartyFairQuest") === "dj" ? ["100 Meat Drop"] : [],
       equip: get$2("_partyHard") ? $items`PARTY HARD T-shirt` : have$R($item`January's Garbage Tote`) && (!have$R($item`broken champagne bottle`) || get$2("garbageChampagneCharge") === 0) && (!have$R($item`deceased crimbo tree`) || get$2("garbageTreeCharge") === 0) ? $items`makeshift garbage shirt` : []
-    }, adventure);
+    });
   },
   tentacle: true,
   combatCount: remainingPartyFights
@@ -31336,9 +31456,9 @@ freeFightTask({
   adventure: $location`Lair of the Ninja Snowmen`,
   outfit: _ref25 => {
     var adventure = _ref25.adventure;
-    return freeFightOutfit({
+    return freeFightOutfit(adventure, {
       equip: $items`The Jokester's gun`
-    }, adventure, {
+    }, {
       familiarOptions: {
         canChooseMacro: false
       }
@@ -31358,9 +31478,9 @@ freeFightTask({
   do: () => tryMapMonster($location`The Haiku Dungeon`, $monster`amateur ninja`),
   outfit: _ref26 => {
     var adventure = _ref26.adventure;
-    return freeFightOutfit({
+    return freeFightOutfit(adventure, {
       equip: $items`The Jokester's gun`
-    }, adventure, {
+    }, {
       familiarOptions: {
         canChooseMacro: false
       }
@@ -31381,11 +31501,11 @@ freeFightTask({
   // Take damage, get 0's
   outfit: _ref27 => {
     var adventure = _ref27.adventure;
-    return freeFightOutfit({
+    return freeFightOutfit(adventure, {
       bonuses: new Map([[$item`familiar-in-the-middle wrapper`, garboValue($item`1`)], [$item`retro floppy disk`, garboValue($item`1`)], [$item`visual packet sniffer`, garboValue($item`1`) / 4] // unspaded droprate
       ]),
       shirt: $item`zero-trust tanktop`
-    }, adventure);
+    });
   },
   combat: new GarboStrategy(() => Macro.if_($monsters`firewall, ICE barrier, corruption quarantine, parental controls, null container, zombie process, botfly, network worm, ICE man, rat (remote access trojan)`, Macro.trySkillRepeat($skill`Throw Cyber Rock`)).basicCombat()),
   combatCount: () => clamp(10 - get$2("_cyberFreeFights"), 0, 10)
@@ -31458,7 +31578,7 @@ function mappingRecoveryQuest() {
       do: () => tryMapMonster($location`The Haunted Kitchen`, $monster`possessed silverware drawer`),
       outfit: _ref29 => {
         var adventure = _ref29.adventure;
-        return freeFightOutfit({}, adventure);
+        return freeFightOutfit(adventure);
       },
       combat: new GarboStrategy(() => Macro.basicCombat()),
       spendsTurn: true,
@@ -31540,7 +31660,7 @@ function sandwormSpec() {
 function sandwormOutfit() {
   var spec = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
   var options = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-  return freeFightOutfit(sandwormSpec(spec), $monster`giant sandworm`, options);
+  return freeFightOutfit($monster`giant sandworm`, sandwormSpec(spec), options);
 }
 var DEFAULT_SANDWORM_TASK = {
   adventure: $monster`giant sandworm`,
@@ -31821,7 +31941,7 @@ var BuffExtensionTasks = [{
   },
   adventure: $location`The Hidden Temple`,
   combat: new GarboStrategy(() => Macro.step(getRun().macro).abortWithMsg("Failed to freerun while attempting to reach Such Great Heights for buff extension")),
-  outfit: () => freeFightOutfit(toSpec(getRun()), $location`The Hidden Temple`),
+  outfit: () => freeFightOutfit($location`The Hidden Temple`, toSpec(getRun())),
   choices: {
     582: 1,
     579: 3
@@ -31944,7 +32064,10 @@ function dailyFights() {
         shouldDo: targetingMeat(),
         property: "_garbo_meatChain",
         macro: firstChainMacro,
-        goalMaximize: (spec, location) => meatTargetOutfit(spec, location).dress()
+        goalMaximize: (spec, location) => meatTargetOutfit({
+          location,
+          target: globalOptions.target
+        }, spec).dress()
       }, {
         shouldDo: true,
         property: "_garbo_weightChain",
@@ -32028,8 +32151,10 @@ function dailyFights() {
       }
       var location = new TargetFightRunOptions(nextFight).location;
       var famSpec = familiarSpec(underwater(location), nextFight);
-      kolmafia.setLocation(location);
-      meatTargetOutfit(_objectSpread2(_objectSpread2({}, nextFight.spec), famSpec), location).dress();
+      meatTargetOutfit({
+        location,
+        target: globalOptions.target
+      }, _objectSpread2(_objectSpread2({}, nextFight.spec), famSpec)).dress();
       runTargetFight(nextFight, {
         action: nextFight.name
       });
@@ -32066,10 +32191,10 @@ var FreeFight = /*#__PURE__*/function () {
     key: "outfit",
     value: function outfit(spec) {
       var additonalOptions = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-      return freeFightOutfit(spec, this.options.monster ? {
+      return freeFightOutfit(this.options.monster ? {
         location: this.destination(),
         target: undelay(this.options.monster)
-      } : this.destination(), additonalOptions);
+      } : this.destination(), spec, additonalOptions);
     }
   }, {
     key: "isAvailable",
@@ -32463,10 +32588,10 @@ function doSausage() {
     return;
   }
   freeFightOutfit({
-    equip: $items`Kramco Sausage-o-Matic™`
-  }, {
     location: "wanderer",
     target: $monster`sausage goblin`
+  }, {
+    equip: $items`Kramco Sausage-o-Matic™`
   }).dress();
   var currentSausages = get$2("_sausageFights");
   do {
@@ -32474,10 +32599,10 @@ function doSausage() {
     propertyManager.setChoices(wanderer().getChoices(targetLocation));
     var goblin = $monster`sausage goblin`;
     freeFightOutfit({
-      equip: $items`Kramco Sausage-o-Matic™`
-    }, {
       location: "wanderer",
       target: $monster`sausage goblin`
+    }, {
+      equip: $items`Kramco Sausage-o-Matic™`
     }).dress();
     garboAdventureAuto(targetLocation, Macro.if_(goblin, Macro.basicCombat()).ifInnateWanderer(Macro.basicCombat()).abortWithMsg(`Expected ${goblin} but got something else.`));
   } while (get$2("_sausageFights") === currentSausages); // Try again if we hit an NC that didn't take a turn
@@ -32491,9 +32616,9 @@ function doGhost() {
   var ghostLocation = get$2("ghostLocation");
   if (!ghostLocation) return;
   propertyManager.setChoices(wanderer().getChoices(ghostLocation));
-  freeFightOutfit({
+  freeFightOutfit(ghostLocation, {
     equip: $items`protonic accelerator pack`
-  }, ghostLocation).dress();
+  }).dress();
   var currentTurncount;
   do {
     currentTurncount = kolmafia.myTurncount();
@@ -32560,12 +32685,12 @@ function killRobortCreaturesForFree() {
       setChoice(855, 4);
       garboAdventure($location`The Copperhead Club`, Macro.abort());
     }
-    freeFightOutfit(_objectSpread2(_objectSpread2({}, freeKill.spec), {}, {
-      familiar: $familiar`Robortender`
-    }), {
+    freeFightOutfit({
       location: $location`The Copperhead Club`,
       target: $monster`Mob Penguin Capo`
-    }, {
+    }, _objectSpread2(_objectSpread2({}, freeKill.spec), {}, {
+      familiar: $familiar`Robortender`
+    }), {
       // The locket fights immediately follow the maps in the same Robortender stint.
       combatCount: availableMaps() + remainingLocketFights()
     }).dress();
@@ -32583,11 +32708,11 @@ function killRobortCreaturesForFree() {
     var familiar = requiresRobortender ? $familiar`Robortender` : freeFightFamiliar(regularTarget, {
       canChooseMacro: roboTarget.attributes.includes("FREE")
     });
-    freeFightOutfit(roboTarget.attributes.includes("FREE") ? {
+    freeFightOutfit(roboTarget, roboTarget.attributes.includes("FREE") ? {
       familiar
     } : _objectSpread2(_objectSpread2({}, freeKill.spec), {}, {
       familiar
-    }), roboTarget, {
+    }), {
       combatCount: requiresRobortender ? remainingLocketFights() : undefined
     }).dress();
     withMacro(isFree(roboTarget) ? Macro.basicCombat() : freeKill.macro instanceof kolmafia.Item ? Macro.item(freeKill.macro) : Macro.skill(freeKill.macro), () => reminisce(roboTarget), true);
@@ -34234,10 +34359,7 @@ function gunSpec(outfit) {
   };
 }
 var POINTER_RING_SPECS = outfit => [{
-  available: have$R($skill`Furious Wallop`) && kolmafia.myFury() > 0,
-  items: $items`mafia pointer finger ring`
-}, {
-  available: have$R($skill`Head in the Game`),
+  available: canForceCritWithoutGear(),
   items: $items`mafia pointer finger ring`
 }, {
   available: kolmafia.myClass() === $class`Turtle Tamer`,
@@ -34252,38 +34374,36 @@ var POINTER_RING_SPECS = outfit => [{
   available: true,
   items: $items`left bear arm, right bear arm, mafia pointer finger ring`
 }];
-function computeBarfOutfit(spec) {
-  var _specialFamiliar$conf, _specialFamiliar$item;
-  var sim = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : false;
-  cleaverCheck();
-  validateGarbageFoldable(spec);
-  var outfit = Outfit.from(spec, new Error(`Failed to construct outfit from spec ${JSON.stringify(spec)}!`));
-  kolmafia.setLocation(FarmingStrategy.location);
-  outfit.addBonuses(bonusGear(BonusEquipMode.BARF, {
-    simulate: sim
-  }));
-  applyCheeseBonus(outfit, BonusEquipMode.BARF);
+function computeBarfOutfit(adventureArgument, spec) {
+  var _specialFamiliar$item, _specialFamiliar$conf;
+  var simulate = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : false;
+  var adventure = toAdventure(adventureArgument);
+  var outfit = createOutfit(adventure.location, spec);
+  var baseValues = adventureValues(adventure.target);
+  var itemDropValue = baseValues.itemDropValue;
   var specialFamiliar = specialFamiliarOutfits.get(spec.familiar);
+  var objective = specialFamiliar === null || specialFamiliar === void 0 || (_specialFamiliar$item = specialFamiliar.itemDropObjective) === null || _specialFamiliar$item === void 0 ? void 0 : _specialFamiliar$item.call(specialFamiliar, itemDropValue);
+  var values = objective ? _objectSpread2(_objectSpread2({}, baseValues), {}, {
+    itemDropValue: objective.valuePerItemDrop
+  }) : baseValues;
+  outfit.addBonuses(bonusGear(values, {
+    extraBonusGear: bonusGearSets.farming,
+    simulate
+  }));
+  applyCheeseBonus(outfit, values);
   if (specialFamiliar !== null && specialFamiliar !== void 0 && specialFamiliar.equip) outfit.equip(specialFamiliar.equip);
   specialFamiliar === null || specialFamiliar === void 0 || (_specialFamiliar$conf = specialFamiliar.configureOutfit) === null || _specialFamiliar$conf === void 0 || _specialFamiliar$conf.call(specialFamiliar, outfit);
-  var bjornChoice = chooseBjorn(BonusEquipMode.BARF, spec.familiar, sim);
-  if (FarmingStrategy.isUnderwater()) {
+  var bjornChoice = chooseBjorn(spec.familiar, values, {
+    simulate
+  });
+  if (underwater(adventure.location)) {
     outfit.modifier.push(`+sea`);
   }
-  outfit.modifier.push(`${modeValueOfMeat(BonusEquipMode.BARF)} Meat Drop`, "-tie");
-  var farmingItemDropValue = modeValueOfItem(BonusEquipMode.BARF);
-  var _ref = (specialFamiliar === null || specialFamiliar === void 0 || (_specialFamiliar$item = specialFamiliar.itemDropObjective) === null || _specialFamiliar$item === void 0 ? void 0 : _specialFamiliar$item.call(specialFamiliar, farmingItemDropValue)) ?? {
-      valuePerItemDrop: farmingItemDropValue
-    },
-    valuePerItemDrop = _ref.valuePerItemDrop,
-    maximumItemDrop = _ref.maximumItemDrop;
-  outfit.modifier.push(`${valuePerItemDrop} Item Drop${maximumItemDrop === undefined ? "" : ` ${maximumItemDrop} Max`}`);
-  if (!sober()) {
-    if (!outfit.equip($item`Drunkula's wineglass`)) {
-      throw new Error("We're overdrunk but have found ourself unable to equip a wineglass!");
-    }
-  } else {
-    if (have$R($item`protonic accelerator pack`) && get$2("questPAGhost") === "unstarted" && get$2("nextParanormalActivity") <= kolmafia.totalTurnsPlayed()) {
+  applyDropValues(outfit, values, {
+    maximumItemDrop: objective === null || objective === void 0 ? void 0 : objective.maximumItemDrop
+  });
+  if (!outfit.haveEquipped($item`Drunkula's wineglass`, $slot`off-hand`)) {
+    if (adventure.location.wanderers && have$R($item`protonic accelerator pack`) && get$2("questPAGhost") === "unstarted" && get$2("nextParanormalActivity") <= kolmafia.totalTurnsPlayed()) {
       outfit.equip($item`protonic accelerator pack`);
     }
     var _iterator = _createForOfIteratorHelper(POINTER_RING_SPECS(outfit)),
@@ -34302,48 +34422,32 @@ function computeBarfOutfit(spec) {
       _iterator.f();
     }
   }
-  if (getKramcoWandererChance() > 0.05) {
+  if (adventure.location.wanderers && getKramcoWandererChance() > 0.05) {
     outfit.equip($item`Kramco Sausage-o-Matic™`);
   }
-
-  // Opening a big red present grants Everything Looks Red
-  if (spec.familiar === $familiar`Crimbo Shrub` && canOpenRedPresent()) {
-    outfit.equip($item`black sunglasses`);
-  }
-  if (!sim) {
+  equipRedPresentSunglasses(outfit);
+  if (!simulate) {
     outfit.setBonus($item`tiny stillsuit`, stillsuitBonus());
-    outfit.addBonuses(toyCupidBow(outfit));
+    outfit.addBonuses(toyCupidBow(outfit, adventure));
   }
-  var bjornalike = bestBjornalike(outfit);
-  if (bjornalike) {
-    outfit.setBonus(bjornalike, bjornChoice.value);
-    var other = $items`Buddy Bjorn, Crown of Thrones`.filter(i => i !== bjornalike)[0];
-    outfit.avoid.push(other);
-    switch (bjornalike) {
-      case $item`Buddy Bjorn`:
-        outfit.bjornify(bjornChoice.familiar);
-        break;
-      case $item`Crown of Thrones`:
-        outfit.enthrone(bjornChoice.familiar);
-        break;
-    }
-  }
+  applyBjorn(outfit, bjornChoice);
   outfit.setModes({
     snowsuit: "nose",
     parka: "kachungasaur"
   });
   return outfit;
 }
-function barfOutfit(spec) {
+function barfOutfit(adventure) {
   var _spec$equip;
-  var sim = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : false;
+  var spec = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+  var simulate = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : false;
   var _barfFamiliar = barfFamiliar(Boolean(spec.famequip || ((_spec$equip = spec.equip) === null || _spec$equip === void 0 ? void 0 : _spec$equip.some(equipment => kolmafia.toSlot(equipment) === $slot`familiar`)))),
     familiar = _barfFamiliar.familiar,
     extraValue = _barfFamiliar.extraValue;
   try {
-    return computeBarfOutfit(_objectSpread2({
+    return computeBarfOutfit(adventure, _objectSpread2({
       familiar
-    }, spec), sim);
+    }, spec), simulate);
   } finally {
     trackMarginalTurnExtraValue(extraValue);
   }
@@ -34371,21 +34475,19 @@ function getCachedOutfitValues(fam) {
   var current = kolmafia.myFamiliar();
   kolmafia.cliExecute("checkpoint");
   try {
-    computeBarfOutfit({
+    var simulated = computeBarfOutfit(FarmingStrategy.location, {
       familiar: fam,
       equip: needsBoot ? $items`das boot` : [],
       avoid: $items`Kramco Sausage-o-Matic™, cursed magnifying glass, protonic accelerator pack, "I Voted!" sticker, li'l pirate costume, bag of many confections, bat wings, toy Cupid bow`
-    }, true).dress();
+    }, true);
+    simulated.dress();
     var outfit = familiarOutfitSlots.map(slot => kolmafia.equippedItem(slot));
-    var bonuses = bonusGear(BonusEquipMode.MEAT_TARGET, {
-      simulate: true
-    });
     var values = {
       weight: sum(outfit, eq => get$1("Familiar Weight", eq)),
       meat: sum(outfit, eq => get$1("Meat Drop", eq)),
       item: sum(outfit, eq => get$1("Item Drop", eq)),
       famexp: sum(outfit, eq => get$1("Familiar Experience", eq)),
-      bonus: sum(outfit, eq => bonuses.get(eq) ?? 0)
+      bonus: sum(outfit, eq => simulated.getBonus(eq))
     };
     outfitCache.set(cacheKey, values);
     return values;
@@ -34457,33 +34559,28 @@ function shouldTargetAngryTourists() {
   // Evaluate the prospective sniff explicitly, so the current sniff cannot
   // determine whether the familiar that benefits from changing it is worthwhile.
   var monsterRates = expectedBarfMonsterRates($monster`angry tourist`);
-  var itemDropValue = sum(_toConsumableArray(monsterRates.entries()), _ref4 => {
-    var _ref5 = _slicedToArray(_ref4, 2),
-      monster = _ref5[0],
-      rate = _ref5[1];
-    return rate * expectedItemDropValue(monster);
-  });
+  var itemDropValue = adventureItemDropValue(monsterRates);
   var familiars = menu$1({
     target: monsterRates,
     location: $location`Barf Mountain`
   }, {
     mode: "barf",
     cupidBowValues: new Map()
-  }).filter(_ref6 => {
-    var familiar = _ref6.familiar,
-      limit = _ref6.limit;
+  }).filter(_ref4 => {
+    var familiar = _ref4.familiar,
+      limit = _ref4.limit;
     return limit === "none" || familiar === $familiar`Skeleton of Crimbo Past` && limit === "special";
   }).map(familiar => calculateOutfitValue(familiar, itemDropValue));
-  var skeleton = familiars.find(_ref7 => {
-    var familiar = _ref7.familiar,
-      limit = _ref7.limit;
+  var skeleton = familiars.find(_ref5 => {
+    var familiar = _ref5.familiar,
+      limit = _ref5.limit;
     return familiar === $familiar`Skeleton of Crimbo Past` && limit === "special";
   });
   if (!skeleton) return false;
   var value = familiar => familiar.expectedValue + familiar.outfitValue + familiarAbilityValue(familiar.familiar, itemDropValue);
   // The menu always includes our meat familiar as an unlimited option.
-  var cruisingFamiliar = maxBy(familiars.filter(_ref8 => {
-    var limit = _ref8.limit;
+  var cruisingFamiliar = maxBy(familiars.filter(_ref6 => {
+    var limit = _ref6.limit;
     return limit === "none";
   }), value);
   return value(skeleton) > value(cruisingFamiliar);
@@ -34495,10 +34592,10 @@ function extraValue(target, meat, jellyfish) {
   var jellyfishValue = jellyfish ? garboValue(jelly) / 20 + familiarAbilityValue(jellyfish.familiar) + jellyfish.outfitValue : 0;
   return Math.max(targetValue - Math.max(meatFamiliarValue, jellyfishValue), 0);
 }
-var familiarPrintout = _ref9 => {
-  var expectedValue = _ref9.expectedValue,
-    familiar = _ref9.familiar,
-    outfitValue = _ref9.outfitValue;
+var familiarPrintout = _ref7 => {
+  var expectedValue = _ref7.expectedValue,
+    familiar = _ref7.familiar,
+    outfitValue = _ref7.outfitValue;
   return `(expected value of ${expectedValue.toFixed(1)} from familiar drops, ${familiarAbilityValue(familiar).toFixed(1)} from familiar abilities and ${outfitValue.toFixed(1)} from outfit)`;
 };
 function barfFamiliar(equipmentForced) {
@@ -34550,9 +34647,9 @@ function barfFamiliar(equipmentForced) {
     }
     return familiarOutfit;
   });
-  var meatFamiliarEntry = fullMenu.find(_ref0 => {
-    var familiar = _ref0.familiar,
-      limit = _ref0.limit;
+  var meatFamiliarEntry = fullMenu.find(_ref8 => {
+    var familiar = _ref8.familiar,
+      limit = _ref8.limit;
     return familiar === meat && limit !== "cupid";
   });
   if (!meatFamiliarEntry) {
@@ -34570,8 +34667,8 @@ function barfFamiliar(equipmentForced) {
   }
 
   // Determine the baseline for how good a familiar needs to be to be run--either an unlimited familiar, or our meat familiar
-  var unlimitedCruisingFamiliars = viableMenu.filter(_ref1 => {
-    var limit = _ref1.limit;
+  var unlimitedCruisingFamiliars = viableMenu.filter(_ref9 => {
+    var limit = _ref9.limit;
     return limit === "none";
   });
   var cruisingFamiliar = unlimitedCruisingFamiliars.length ? maxBy(unlimitedCruisingFamiliars, totalFamiliarValue) : meatFamiliarEntry;
@@ -34581,8 +34678,8 @@ function barfFamiliar(equipmentForced) {
   var finalMenu = viableMenu.filter(f => totalFamiliarValue(f) >= cruisingFamiliarValue);
 
   // If the shrub beats our cruising familiar, use it
-  var shrubAvailable = finalMenu.some(_ref10 => {
-    var familiar = _ref10.familiar;
+  var shrubAvailable = finalMenu.some(_ref0 => {
+    var familiar = _ref0.familiar;
     return familiar === $familiar`Crimbo Shrub`;
   });
   if (shrubAvailable) {
@@ -34597,8 +34694,8 @@ function barfFamiliar(equipmentForced) {
   // Otherwise, prioritize by using the most valuable familiar
   var best = turnsNeeded < turnsAvailable() ? maxBy(finalMenu, "leprechaunMultiplier") : maxBy(finalMenu, totalFamiliarValue);
   kolmafia.print(`Choosing to use ${best.familiar} ${familiarPrintout(best)} over ${meatFamiliarEntry.familiar} ${familiarPrintout(meatFamiliarEntry)}.`, HIGHLIGHT);
-  var jellyfish = fullMenu.find(_ref11 => {
-    var familiar = _ref11.familiar;
+  var jellyfish = fullMenu.find(_ref1 => {
+    var familiar = _ref1.familiar;
     return familiar === $familiar`Space Jellyfish`;
   });
   return {
@@ -34606,14 +34703,14 @@ function barfFamiliar(equipmentForced) {
     extraValue: extraValue(best, meatFamiliarEntry, jellyfish)
   };
 }
-function getSpecialFamiliarLimit(_ref12) {
-  var familiar = _ref12.familiar,
-    outfitValue = _ref12.outfitValue,
-    baselineToCompareAgainst = _ref12.baselineToCompareAgainst;
+function getSpecialFamiliarLimit(_ref10) {
+  var familiar = _ref10.familiar,
+    outfitValue = _ref10.outfitValue,
+    baselineToCompareAgainst = _ref10.baselineToCompareAgainst;
   switch (familiar) {
     case $familiar`Space Jellyfish`:
-      return sum(getAllJellyfishDrops().filter(_ref13 => {
-        var expectedValue = _ref13.expectedValue;
+      return sum(getAllJellyfishDrops().filter(_ref11 => {
+        var expectedValue = _ref11.expectedValue;
         return outfitValue + familiarAbilityValue(familiar) + expectedValue > totalFamiliarValue(baselineToCompareAgainst);
       }), "turnsAtValue");
     case $familiar`Crimbo Shrub`:
@@ -34798,7 +34895,7 @@ var CockroachSetup = {
       }
     },
     do: () => get$2("_lastPirateRealmIsland", $location`none`),
-    outfit: () => freeFightOutfit({
+    outfit: () => freeFightOutfit(get$2("_lastPirateRealmIsland", $location`none`), {
       equip: $items`PirateRealm eyepatch`,
       bonuses: outfitBonuses(),
       familiar: freeFightFamiliar(get$2("_lastPirateRealmIsland", $location`none`), {
@@ -34807,7 +34904,7 @@ var CockroachSetup = {
         mode: "free"
       }),
       avoid: $items`Roman Candelabra`
-    }, get$2("_lastPirateRealmIsland", $location`none`)),
+    }),
     combat: new GarboStrategy(() => Macro.externalIf(kolmafia.mallPrice($item`windicle`) < 3 * get$2("valueOfAdventure") && !get$2("_pirateRealmWindicleUsed") && get$2("_pirateRealmIslandMonstersDefeated") <= 1, Macro.item($item`windicle`)).basicCombat()),
     limit: {
       tries: 8
@@ -34845,6 +34942,9 @@ var CockroachFinish = {
     },
     adventure: $location`Crab Island`,
     outfit: () => meatTargetOutfit({
+      location: $location`Crab Island`,
+      target: $monster`giant giant crab`
+    }, {
       equip: $items`PirateRealm eyepatch`,
       avoid: $items`Roman Candelabra`,
       beforeDress: [() => kolmafia.maximize("MP", false),
@@ -34852,9 +34952,6 @@ var CockroachFinish = {
       () => meatMood({
         meat: targetMeat()
       }).execute(highMeatMonsterCount()), () => potionSetup(false)]
-    }, {
-      location: $location`Crab Island`,
-      target: $monster`giant giant crab`
     }),
     choices: {
       1368: 1
@@ -34920,14 +35017,11 @@ function FarmTurnQuest() {
     name: `${FarmingStrategy.location}`,
     tasks: [{
       name: "Parachute",
-      adventure: () => ({
-        target: FarmingStrategy.primaryMonster(),
-        location: FarmingStrategy.location
-      }),
+      adventure: () => FarmingStrategy.primaryMonster(),
       ready: () => have$h() && shouldCheckParachute() && kolmafia.myLocation() === FarmingStrategy.location && FarmingStrategy.shouldOlfact,
       completed: () => have$R($effect`Everything looks Beige`) || kolmafia.myAdventures() === 0,
       prepare: () => tuneSnapper("barf"),
-      outfit: context => barfOutfit(FarmingStrategy.outfit(context)),
+      outfit: context => barfOutfit(context.adventure, FarmingStrategy.outfit(context)),
       do: () => fight(FarmingStrategy.primaryMonster()),
       combat: FarmingStrategy.strategy(),
       post: () => {
@@ -34941,7 +35035,7 @@ function FarmTurnQuest() {
       name: "Farm",
       completed: () => kolmafia.myAdventures() === 0,
       prepare: farmPrepare,
-      outfit: context => barfOutfit(FarmingStrategy.outfit(context)),
+      outfit: context => barfOutfit(context.adventure, FarmingStrategy.outfit(context)),
       adventure: FarmingStrategy.location,
       combat: FarmingStrategy.strategy(),
       post: () => {
@@ -35120,7 +35214,7 @@ var yachtzeeQuest = [{
       baseOutfit.setModes({
         parka: "spikolodon"
       });
-      return barfOutfit(baseOutfit.spec());
+      return barfOutfit(context.adventure, baseOutfit.spec());
     },
     do: () => FarmingStrategy.location,
     combat: new GarboStrategy(context => Macro.skill($skill`Launch spikolodon spikes`).step(FarmingStrategy.combat(context))),
@@ -35143,7 +35237,7 @@ var yachtzeeQuest = [{
       if (!baseOutfit.equip($items`McHugeLarge left ski`)) {
         throw "Failed to complete outfit";
       }
-      return barfOutfit(baseOutfit.spec());
+      return barfOutfit(context.adventure, baseOutfit.spec());
     },
     do: () => FarmingStrategy.location,
     combat: new GarboStrategy(context => Macro.skill($skill`McHugeLarge Avalanche`).step(FarmingStrategy.combat(context))),
@@ -35202,21 +35296,24 @@ function dailyDungeon(additionalReady) {
     adventure: $location`The Daily Dungeon`,
     combat: new GarboStrategy(() => Macro.kill()),
     turns: () => clamp(15 - get$2("_lastDailyDungeonRoom"), 0, 3),
-    outfit: {
-      equip: $items`candy cane sword cane`
+    outfit: _ref => {
+      var adventure = _ref.adventure;
+      return freeFightOutfit(adventure, {
+        equip: $items`ring of Detect Boring Doors`
+      });
     },
     spendsTurn: true
   };
 }
-function lavaDogs(additionalReady, baseSpec) {
+function lavaDogs(additionalReady) {
   return {
     completed: () => lavaDogsComplete(),
     ready: () => additionalReady() && globalOptions.ascend && lavaDogsAccessible() && garboValue($item`Volcoino`) > 6 * get$2("valueOfAdventure") + (hotTubAvailable() ? 0 : kolmafia.mallPrice($item`soft green echo eyedrop antidote`)) && $items`June cleaver, Space Trip safety headphones`.some(i => have$R(i) && kolmafia.canEquip(i)),
     prepare: () => {
-      var metalValue = get$2("_volcanoSuperduperheatedMetal") ? garboValue($item`superheated metal`) : sum([[$item`superheated metal`, 0.95], [$item`superduperheated metal`, 0.05]], _ref => {
-        var _ref2 = _slicedToArray(_ref, 2),
-          item = _ref2[0],
-          rate = _ref2[1];
+      var metalValue = get$2("_volcanoSuperduperheatedMetal") ? garboValue($item`superheated metal`) : sum([[$item`superheated metal`, 0.95], [$item`superduperheated metal`, 0.05]], _ref2 => {
+        var _ref3 = _slicedToArray(_ref2, 2),
+          item = _ref3[0],
+          rate = _ref3[1];
         return rate * garboValue(item);
       });
       if (metalValue > kolmafia.mallPrice($item`heat-resistant sheet metal`)) {
@@ -35224,17 +35321,20 @@ function lavaDogs(additionalReady, baseSpec) {
       }
     },
     adventure: $location`The Bubblin' Caldera`,
-    outfit: () => {
+    outfit: _ref4 => {
+      var adventure = _ref4.adventure;
+      if (!have$R($effect`Drenched in Lava`)) {
+        return createOutfit(adventure.location);
+      }
       var avoid = $items`carnivorous potted plant, mutant crown, mutant arm, mutant legs, shield of the Skeleton Lord`;
-      if (!have$R($effect`Drenched in Lava`)) return baseSpec;
       var weapon = have$R($item`June cleaver`) ? $item`June cleaver` : [];
       var modifier = ["Muscle"];
       if (!have$R($item`June cleaver`)) modifier.push(`-7 Monster Level`);
-      return freeFightOutfit(_objectSpread2(_objectSpread2({}, baseSpec), {}, {
+      return freeFightOutfit(adventure, {
         modifier,
         weapon,
         avoid
-      }), $location`The Bubblin' Caldera`);
+      });
     },
     combat: new GarboStrategy(() => Macro.kill()),
     turns: () => clamp(7 - $location`The Bubblin' Caldera`.turnsSpent, 0, 7),
@@ -35273,9 +35373,9 @@ function vampOut(additionalReady) {
       kolmafia.visitUrl("place.php?whichplace=town&action=town_vampout");
       kolmafia.runChoice(-1);
     },
-    outfit: () => freeFightOutfit({
+    outfit: () => freeFightOutfit(kolmafia.Location.none, {
       equip: $items`plastic vampire fangs`
-    }, kolmafia.Location.none),
+    }),
     spendsTurn: true,
     turns: () => 1
   };
@@ -35311,9 +35411,12 @@ var NonBarfTurnTasks = [{
     }
     differentiate(globalOptions.target);
   },
-  outfit: () => meatTargetOutfit({
-    familiar: $familiar`Chest Mimic`
-  }, $location.none),
+  outfit: _ref5 => {
+    var adventure = _ref5.adventure;
+    return meatTargetOutfit(adventure, {
+      familiar: $familiar`Chest Mimic`
+    });
+  },
   combat: new GarboStrategy(() => Macro.meatKill()),
   turns: () => globalOptions.ascend ? clamp(Math.floor($familiar`Chest Mimic`.experience / 50) - 1, 1, 11 - get$2("_mimicEggsObtained")) : 0,
   spendsTurn: () => !globalOptions.target.attributes.includes("FREE"),
@@ -35348,29 +35451,20 @@ var NonBarfTurnTasks = [{
   })
 }, _objectSpread2(_objectSpread2({
   name: "Lava Dogs (drunk)"
-}, lavaDogs(() => willDrunkAdventure(), {
-  offhand: $item`Drunkula's wineglass`
-})), {}, {
+}, lavaDogs(() => willDrunkAdventure())), {}, {
   sobriety: "drunk"
 }), _objectSpread2(_objectSpread2({
   name: "Lava Dogs (sober)"
-}, lavaDogs(() => !willDrunkAdventure(), {})), {}, {
+}, lavaDogs(() => !willDrunkAdventure())), {}, {
   sobriety: "sober"
 })].concat(_toConsumableArray(getGarboTasks(yachtzeeQuest)), [// Use NC forces and adventure to get the Yachtzee NC
 _objectSpread2(_objectSpread2({
   name: "Daily Dungeon (drunk)"
 }, dailyDungeon(() => willDrunkAdventure())), {}, {
-  outfit: () => freeFightOutfit({
-    offhand: $item`Drunkula's wineglass`,
-    equip: $items`ring of Detect Boring Doors`
-  }, $location`The Daily Dungeon`),
   sobriety: "drunk"
 }), _objectSpread2(_objectSpread2({
   name: "Daily Dungeon (sober)"
 }, dailyDungeon(() => !willDrunkAdventure())), {}, {
-  outfit: () => freeFightOutfit({
-    equip: $items`ring of Detect Boring Doors`
-  }, $location`The Daily Dungeon`),
   sobriety: "sober"
 }), _objectSpread2(_objectSpread2({
   name: "Vamp Out (drunk)"
@@ -35422,24 +35516,21 @@ _objectSpread2(_objectSpread2({
   adventure: () => peridotZone() ?? kolmafia.Location.none,
   ready: () => have$R($item`Peridot of Peril`) && !(willDrunkAdventure() && sober()),
   completed: () => !peridotZone(),
-  do: _ref3 => {
-    var adventure = _ref3.adventure;
+  do: _ref6 => {
+    var adventure = _ref6.adventure;
     return adventure.location;
   },
-  outfit: _ref4 => {
-    var adventure = _ref4.adventure;
-    return freeFightOutfit(sober() ? {
+  outfit: _ref7 => {
+    var adventure = _ref7.adventure;
+    return freeFightOutfit(adventure, {
       acc1: $item`Peridot of Peril`
-    } : {
-      acc1: $item`Peridot of Peril`,
-      offhand: $item`Drunkula's wineglass`
-    }, adventure);
+    });
   },
   turns: () => peridotZone() ? 1 : 0,
   spendsTurn: false,
   combat: new GarboStrategy(() => Macro.kill()),
-  choices: _ref5 => {
-    var adventure = _ref5.adventure;
+  choices: _ref8 => {
+    var adventure = _ref8.adventure;
     return _objectSpread2(_objectSpread2({}, adventure.choices), {}, {
       1557: 2
     });
@@ -35539,7 +35630,7 @@ function wanderTask(details, spec, base) {
     },
     outfit: _ref3 => {
       var adventure = _ref3.adventure;
-      return freeFightOutfit(undelay(spec), adventure, undelay(additionalOutfitOptions));
+      return freeFightOutfit(adventure, undelay(spec), undelay(additionalOutfitOptions));
     },
     spendsTurn: false,
     combat: new GarboStrategy(() => Macro.basicCombat())
@@ -35595,8 +35686,11 @@ function digitizeMacros(prepend) {
 var mimicSpec = () => get$2("_mimicEggsObtained") < 11 && $familiar`Chest Mimic`.experience > (wanderingCopytargetsRemaining() === 1 ? 50 : (11 - get$2("_mimicEggsObtained")) * 50) ? {
   familiar: $familiar`Chest Mimic`
 } : {};
-var wineglassSpec = () => sober() ? {} : {
-  offhand: $item`Drunkula's wineglass`
+var lianaOutfit = _ref4 => {
+  var adventure = _ref4.adventure;
+  return freeFightOutfit(adventure, {
+    weapon: $item`antique machete`
+  });
 };
 var digitizedTarget = () => have$K() && getDigitizeMonster() === globalOptions.target;
 var BarfTurnTasks = [{
@@ -35613,12 +35707,10 @@ var BarfTurnTasks = [{
   ready: () => kolmafia.canAdventure(get$2("nextSpookyravenStephenRoom") ?? $location`none`) && get$2("nextSpookyravenStephenRoom") !== get$2("ghostLocation") && kolmafia.totalTurnsPlayed() % 37 === 0,
   completed: () => kolmafia.totalTurnsPlayed() === get$2("lastLightsOutTurn"),
   do: () => get$2("nextSpookyravenStephenRoom"),
-  outfit: () => meatTargetOutfit(sober() ? {} : {
-    offhand: $item`Drunkula's wineglass`
-  }, {
-    location: get$2("nextSpookyravenStephenRoom") ?? $location.none,
-    target: $monster`Stephen Spookyraven`
-  }),
+  outfit: _ref5 => {
+    var adventure = _ref5.adventure;
+    return meatTargetOutfit(adventure);
+  },
   spendsTurn: isSteve,
   combat: new GarboStrategy(() => Macro.if_($monster`Stephen Spookyraven`, Macro.basicCombat()).abortWithMsg("Expected to fight Stephen Spookyraven, but didn't!"))
 }, {
@@ -35639,19 +35731,19 @@ var BarfTurnTasks = [{
   adventure: ghostAdventure,
   ready: () => !!get$2("ghostLocation"),
   completed: () => get$2("questPAGhost") === "unstarted",
-  do: _ref4 => {
-    var adventure = _ref4.adventure;
+  do: _ref6 => {
+    var adventure = _ref6.adventure;
     return adventure.location;
   },
-  outfit: _ref5 => {
-    var adventure = _ref5.adventure;
-    return freeFightOutfit({
+  outfit: _ref7 => {
+    var adventure = _ref7.adventure;
+    return freeFightOutfit(adventure, {
       modifier: get$2("ghostLocation") === $location`The Icy Peak` ? ["Cold Resistance 5 min"] : [],
       back: have$R($item`protonic accelerator pack`) ? $item`protonic accelerator pack` : []
-    }, adventure);
+    });
   },
-  choices: _ref6 => {
-    var adventure = _ref6.adventure;
+  choices: _ref8 => {
+    var adventure = _ref8.adventure;
     return adventure.choices;
   },
   combat: new GarboStrategy(() => have$R($item`protonic accelerator pack`) ? Macro.ghostBustin() : Macro.basicCombat()),
@@ -35660,7 +35752,7 @@ var BarfTurnTasks = [{
   // and they resist physical attacks!
   sobriety: "sober"
 }, wanderTask("wanderer", () => ({
-  equip: [$item`"I Voted!" sticker`].concat(_toConsumableArray(!sober() && !isGhost() ? $items`Drunkula's wineglass` : []), _toConsumableArray(!have$R($item`mutant crown`) && isMutant() ? $items`mutant arm, mutant legs`.filter(i => have$R(i)) : []))
+  equip: [$item`"I Voted!" sticker`].concat(_toConsumableArray(!have$R($item`mutant crown`) && isMutant() ? $items`mutant arm, mutant legs`.filter(i => have$R(i)) : []))
 }), {
   name: "Vote Wanderer",
   ready: () => have$R($item`"I Voted!" sticker`) && kolmafia.totalTurnsPlayed() % 11 === 1 && get$2("_voteFreeFights") < 3,
@@ -35681,9 +35773,9 @@ var BarfTurnTasks = [{
     target: getDigitizeMonster() ?? $monster.none
   }),
   do: $location`The Briny Deeps`,
-  outfit: _ref7 => {
-    var adventure = _ref7.adventure;
-    return meatTargetOutfit({}, adventure);
+  outfit: _ref9 => {
+    var adventure = _ref9.adventure;
+    return meatTargetOutfit(adventure);
   },
   combat: _construct(GarboStrategy, _toConsumableArray(digitizeMacros(Macro.item($item`pulled green taffy`)))),
   sobriety: "sober",
@@ -35698,16 +35790,16 @@ var BarfTurnTasks = [{
     target: getDigitizeMonster() ?? $monster.none
   }),
   completed: () => get("Digitize Monster") > 0,
-  outfit: _ref8 => {
-    var adventure = _ref8.adventure;
-    return digitizedTarget() ? meatTargetOutfit(_objectSpread2(_objectSpread2({}, mimicSpec()), wineglassSpec()), adventure) : freeFightOutfit(wineglassSpec(), adventure);
+  outfit: _ref0 => {
+    var adventure = _ref0.adventure;
+    return digitizedTarget() ? meatTargetOutfit(adventure, mimicSpec()) : freeFightOutfit(adventure);
   },
-  do: _ref9 => {
-    var adventure = _ref9.adventure;
+  do: _ref1 => {
+    var adventure = _ref1.adventure;
     return adventure.location;
   },
-  choices: _ref0 => {
-    var adventure = _ref0.adventure;
+  choices: _ref10 => {
+    var adventure = _ref10.adventure;
     return adventure.choices;
   },
   combat: _construct(GarboStrategy, _toConsumableArray(digitizeMacros())),
@@ -35725,16 +35817,16 @@ var BarfTurnTasks = [{
     target: clubIntoNextWeekMonster() ?? $monster.none
   }),
   completed: () => turnsUntilNextWeekFight() > 0,
-  outfit: _ref1 => {
-    var adventure = _ref1.adventure;
-    return clubIntoNextWeekMonster() === globalOptions.target ? meatTargetOutfit(_objectSpread2(_objectSpread2({}, mimicSpec()), wineglassSpec()), adventure) : freeFightOutfit(wineglassSpec(), adventure);
+  outfit: _ref11 => {
+    var adventure = _ref11.adventure;
+    return clubIntoNextWeekMonster() === globalOptions.target ? meatTargetOutfit(adventure, mimicSpec()) : freeFightOutfit(adventure);
   },
-  do: _ref10 => {
-    var adventure = _ref10.adventure;
+  do: _ref12 => {
+    var adventure = _ref12.adventure;
     return adventure.location;
   },
-  choices: _ref11 => {
-    var adventure = _ref11.adventure;
+  choices: _ref13 => {
+    var adventure = _ref13.adventure;
     return adventure.choices;
   },
   combat: new GarboStrategy(() => Macro.target("club 'em into next week")),
@@ -35745,7 +35837,6 @@ var BarfTurnTasks = [{
 }, wanderTask("wanderer", () => sober() ? {
   offhand: $item`Kramco Sausage-o-Matic™`
 } : {
-  offhand: $item`Drunkula's wineglass`,
   familiar: $familiar`Left-Hand Man`,
   famequip: $item`Kramco Sausage-o-Matic™`
 }, {
@@ -35767,7 +35858,10 @@ var BarfTurnTasks = [{
   completed: () => get$2("_envyfishEggUsed"),
   do: () => kolmafia.use($item`envyfish egg`),
   spendsTurn: true,
-  outfit: () => meatTargetOutfit({}, $location.none),
+  outfit: _ref14 => {
+    var adventure = _ref14.adventure;
+    return meatTargetOutfit(adventure);
+  },
   combat: new GarboStrategy(() => Macro.target("envyfish egg"))
 }, wanderTask("yellow ray", {}, {
   name: "Cheese Wizard Fondeluge",
@@ -35917,7 +36011,10 @@ var BarfTurnTasks = [{
   },
   combat: new GarboStrategy(() => Macro.meatKill()),
   spendsTurn: () => !globalOptions.target.attributes.includes("FREE"),
-  outfit: () => meatTargetOutfit({}, $location.none)
+  outfit: _ref15 => {
+    var adventure = _ref15.adventure;
+    return meatTargetOutfit(adventure);
+  }
 }, {
   name: "Make Mimic Eggs (maximum eggs)",
   adventure: () => globalOptions.target,
@@ -35931,16 +36028,22 @@ var BarfTurnTasks = [{
   },
   combat: new GarboStrategy(() => Macro.meatKill()),
   spendsTurn: () => !globalOptions.target.attributes.includes("FREE"),
-  outfit: () => meatTargetOutfit({
-    familiar: $familiar`Chest Mimic`
-  }, $location.none)
+  outfit: _ref16 => {
+    var adventure = _ref16.adventure;
+    return meatTargetOutfit(adventure, {
+      familiar: $familiar`Chest Mimic`
+    });
+  }
 }, {
   name: "Fight Mimic Eggs",
   adventure: () => globalOptions.target,
   ready: () => globalOptions.ascend,
   completed: () => differentiableQuantity(globalOptions.target) === 0,
   do: () => differentiate(globalOptions.target),
-  outfit: () => meatTargetOutfit({}, $location.none),
+  outfit: _ref17 => {
+    var adventure = _ref17.adventure;
+    return meatTargetOutfit(adventure);
+  },
   combat: new GarboStrategy(() => Macro.meatKill()),
   spendsTurn: () => !globalOptions.target.attributes.includes("FREE")
 }, {
@@ -35949,23 +36052,14 @@ var BarfTurnTasks = [{
   ready: () => (sober() || have$R($item`Drunkula's wineglass`) && kolmafia.canEquip($item`Drunkula's wineglass`)) && have$h() && shouldCheckParachute() && getStep("questL11Worship") > 3 && have$R($item`antique machete`),
   // TODO Support other machete's
   completed: () => have$R($effect`Everything looks Beige`),
-  outfit: () => freeFightOutfit({
-    weapon: $item`antique machete`
-  }, kolmafia.Location.none),
+  outfit: lianaOutfit,
   do: () => fight($monster`dense liana`),
   combat: new GarboStrategy(() => Macro.abortWithMsg("Did not instantly kill the Liana, check what went wrong")),
-  prepare: () => {
-    if (!sober()) {
-      freeFightOutfit({
-        offhand: $item`Drunkula's wineglass`
-      }, kolmafia.Location.none).dress();
-    }
-    withChoice(785, 6, () => kolmafia.adv1($location`An Overgrown Shrine (Northeast)`, -1, ""));
-    if (!sober()) {
-      freeFightOutfit({
-        weapon: $item`antique machete`
-      }, kolmafia.Location.none).dress();
-    }
+  prepare: context => {
+    var shrine = $location`An Overgrown Shrine (Northeast)`;
+    if (!sober()) freeFightOutfit(shrine).dress();
+    withChoice(785, 6, () => kolmafia.adv1(shrine, -1, ""));
+    if (!sober()) lianaOutfit(context).dress();
   },
   post: () => {
     if (!have$R($effect`Everything looks Beige`)) updateParachuteFailure();
@@ -35991,22 +36085,22 @@ var BarfTurnTasks = [{
     var questLocation = get$2("_cookbookbatQuestLastLocation");
     return !questLocation || !canImperil(questLocation);
   },
-  choices: _ref12 => {
+  choices: _ref18 => {
     var _get;
-    var adventure = _ref12.adventure;
+    var adventure = _ref18.adventure;
     return _objectSpread2({
       1557: `1&bandersnatch=${((_get = get$2("_cookbookbatQuestMonster")) === null || _get === void 0 ? void 0 : _get.id) ?? 0}`
     }, adventure.choices);
   },
-  outfit: _ref13 => {
-    var adventure = _ref13.adventure;
-    return freeFightOutfit({
-      equip: sober() ? $items`Peridot of Peril` : $items`Peridot of Peril, Drunkula's wineglass`,
+  outfit: _ref19 => {
+    var adventure = _ref19.adventure;
+    return freeFightOutfit(adventure, {
+      equip: $items`Peridot of Peril`,
       familiar: $familiar`Cookbookbat`
-    }, adventure);
+    });
   },
-  do: _ref14 => {
-    var adventure = _ref14.adventure;
+  do: _ref20 => {
+    var adventure = _ref20.adventure;
     return adventure.location;
   },
   combat: new GarboStrategy(() => Macro.basicCombat()),
@@ -36051,9 +36145,9 @@ var SetupTargetCopyQuest = {
   tasks: [{
     // Need the daily dungeon to either be totally finished or to be on a NC we can walk away from
     name: "Setup Daily Dungeon",
-    outfit: () => freeFightOutfit({
+    outfit: () => freeFightOutfit($location`The Daily Dungeon`, {
       equip: $items`ring of Detect Boring Doors`
-    }, $location`The Daily Dungeon`),
+    }),
     // walk away from any nc we can walk away from, skip boring doors, open the final chest
     choices: () => ({
       689: 1,
