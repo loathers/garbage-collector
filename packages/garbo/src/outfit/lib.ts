@@ -53,6 +53,7 @@ import {
   wanderingCopytargetsRemaining,
 } from "../turns";
 import { FarmingStrategy } from "../farmingStrategy";
+import type { OutfitValues } from "./valuation";
 
 export enum BonusEquipMode {
   FREE,
@@ -155,6 +156,25 @@ export function createOutfit(spec: OutfitSpec, location: Location): Outfit {
     spec,
     new Error(`Failed to construct outfit from spec ${JSON.stringify(spec)}!`),
   );
+}
+
+export function applyDropValues(
+  outfit: Outfit,
+  values: OutfitValues,
+  {
+    winWeight = 1,
+    maximumItemDrop,
+  }: { winWeight?: number; maximumItemDrop?: number } = {},
+): void {
+  // Libram sorts objectives, so avoid competing with explicit task weights.
+  if (!outfit.modifier.some((modifier) => /\bmeat drop\b/i.test(modifier))) {
+    outfit.modifier.push(`${values.meatDrop * winWeight} Meat Drop`);
+  }
+  if (!outfit.modifier.some((modifier) => /\bitem drop\b/i.test(modifier))) {
+    const cap = maximumItemDrop === undefined ? "" : ` ${maximumItemDrop} Max`;
+    outfit.modifier.push(`${values.itemDrop * winWeight} Item Drop${cap}`);
+  }
+  outfit.modifier.push("-tie");
 }
 
 export function bestBjornalike(outfit: Outfit): Item | null {

@@ -17,16 +17,17 @@ import { applyBjorn, chooseBjorn } from "./bjorn";
 import { bonusGear, toyCupidBow } from "./dropsgear";
 import {
   applyCheeseBonus,
+  applyDropValues,
   BonusEquipMode,
   createOutfit,
   familiarSlotNeededForBreathing,
-  modeValueOfMeat,
   useUPCsIfNeeded,
   waterBreathingEquipment,
 } from "./lib";
-import { songboomMeat, targetingMeat } from "../lib";
+import { adventureValues } from "./valuation";
+import { targetingMeat } from "../lib";
 import { globalOptions } from "../config";
-import { booleanModifier, cliExecute, meatDrop } from "kolmafia";
+import { booleanModifier, cliExecute } from "kolmafia";
 import { shouldRedigitize } from "../combat";
 import { nextWeekReady } from "../resources/sealclub";
 import { AdventureArgument, toAdventure } from "../garboWanderer";
@@ -39,24 +40,13 @@ export function meatTargetOutfit(
   const { location, target } = adventure;
   const isCopyTarget = target === globalOptions.target;
   const outfit = createOutfit(spec, location);
-  if (location === $location`Crab Island`) {
-    const meat = meatDrop($monster`giant giant crab`) + songboomMeat();
-    outfit.modifier.push(`${meat / 100} Meat Drop`, "-tie");
-  } else if (
-    target === $monster`Knob Goblin Embezzler` &&
-    have($effect`Lucky!`)
+  const values = adventureValues(target);
+  applyDropValues(outfit, values);
+
+  if (
+    location !== $location`Crab Island` &&
+    !(target === $monster`Knob Goblin Embezzler` && have($effect`Lucky!`))
   ) {
-    const meat = meatDrop($monster`Knob Goblin Embezzler`) + songboomMeat();
-    outfit.modifier.push(`${meat / 100} Meat Drop`, "-tie");
-  } else {
-    if (targetingMeat()) {
-      outfit.modifier.push(
-        `${modeValueOfMeat(BonusEquipMode.MEAT_TARGET)} Meat Drop`,
-        "-tie",
-      );
-    } else if (globalOptions.target.attributes.includes("FREE")) {
-      outfit.modifier.push("-tie");
-    }
     if (nextWeekReady()) {
       outfit.equip($item`legendary seal-clubbing club`);
     }

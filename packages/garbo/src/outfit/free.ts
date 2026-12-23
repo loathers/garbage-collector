@@ -30,7 +30,13 @@ import { AdventureArgument, toAdventure, wanderer } from "../garboWanderer";
 
 import { applyBjorn, chooseBjorn } from "./bjorn";
 import { bonusGear, toyCupidBow } from "./dropsgear";
-import { applyCheeseBonus, BonusEquipMode, createOutfit } from "./lib";
+import {
+  applyCheeseBonus,
+  applyDropValues,
+  BonusEquipMode,
+  createOutfit,
+} from "./lib";
+import { adventureValues } from "./valuation";
 import { mimicExperienceNeeded } from "../resources/chestMimic";
 import { stillsuitBonus } from "../resources/stillsuit";
 import { globalOptions } from "../config";
@@ -79,7 +85,7 @@ export function freeFightOutfit(
   options: FreeFightOutfitMenuOptions = {},
 ): Outfit {
   const adventure = toAdventure(adventureArgument);
-  const { location, wanderTarget } = adventure;
+  const { location, target, wanderTarget } = adventure;
 
   const computedSpec = computeOutfitSpec(spec, location);
   if (wanderTarget && wanderTarget.familiar !== $familiar.none) {
@@ -87,6 +93,7 @@ export function freeFightOutfit(
   }
 
   const outfit = createOutfit(computedSpec, location);
+  const values = adventureValues(target, { freeFight: true });
 
   if (wanderTarget) {
     if (wanderTarget.peridotMonster !== $monster.none) {
@@ -113,6 +120,7 @@ export function freeFightOutfit(
     options.outcomes ??
     (options.familiarOptions?.mode === "run" ? "run" : "win");
   const winWeight = combatOutcomeWeight(outcomes, ["win"]);
+  applyDropValues(outfit, values, { winWeight });
   outfit.familiar ??= freeFightFamiliar(
     adventure,
     computeFamiliarMenuOptions(

@@ -28,11 +28,11 @@ import { applyBjorn, chooseBjorn } from "./bjorn";
 import { bonusGear, toyCupidBow } from "./dropsgear";
 import {
   applyCheeseBonus,
+  applyDropValues,
   BonusEquipMode,
   createOutfit,
-  modeValueOfItem,
-  modeValueOfMeat,
 } from "./lib";
+import { adventureValues } from "./valuation";
 import { trackMarginalTurnExtraValue } from "../session";
 import { AdventureArgument, toAdventure } from "../garboWanderer";
 import { specialFamiliarOutfits } from "../familiar/specialFamiliarOutfits";
@@ -112,10 +112,16 @@ export function computeBarfOutfit(
   const adventure = toAdventure(adventureArgument);
   const outfit = createOutfit(spec, adventure.location);
 
+  const baseValues = adventureValues(adventure.target);
+  const specialFamiliar = specialFamiliarOutfits.get(spec.familiar);
+  const objective = specialFamiliar?.itemDropObjective?.(baseValues.itemDrop);
+  const values = objective
+    ? { ...baseValues, itemDrop: objective.valuePerItemDrop }
+    : baseValues;
+
   outfit.addBonuses(bonusGear(BonusEquipMode.BARF, { simulate }));
   applyCheeseBonus(outfit, BonusEquipMode.BARF);
 
-  const specialFamiliar = specialFamiliarOutfits.get(spec.familiar);
   if (specialFamiliar?.equip) outfit.equip(specialFamiliar.equip);
   specialFamiliar?.configureOutfit?.(outfit);
 
@@ -126,21 +132,10 @@ export function computeBarfOutfit(
   if (underwater(adventure.location)) {
     outfit.modifier.push(`+sea`);
   }
-  outfit.modifier.push(
-    `${modeValueOfMeat(BonusEquipMode.BARF)} Meat Drop`,
-    "-tie",
-  );
 
-  const farmingItemDropValue = modeValueOfItem(BonusEquipMode.BARF);
-  const { valuePerItemDrop, maximumItemDrop } =
-    specialFamiliar?.itemDropObjective?.(farmingItemDropValue) ?? {
-      valuePerItemDrop: farmingItemDropValue,
-    };
-  outfit.modifier.push(
-    `${valuePerItemDrop} Item Drop${
-      maximumItemDrop === undefined ? "" : ` ${maximumItemDrop} Max`
-    }`,
-  );
+  applyDropValues(outfit, values, {
+    maximumItemDrop: objective?.maximumItemDrop,
+  });
 
   if (!sober()) {
     if (!outfit.equip($item`Drunkula's wineglass`)) {
