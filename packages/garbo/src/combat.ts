@@ -943,10 +943,11 @@ export class Macro extends StrictMacro {
     return new Macro().duplicate();
   }
 
-  refractedGaze(): Macro {
+  refractedGaze(useFeesh: boolean): Macro {
     return this.externalIf(
-      haveEquipped($item`Monodent of the Sea`) &&
-        haveEquipped($item`blood cubic zirconia`), // Assume if we have both equipped, we mean to refracted feesh
+      useFeesh &&
+        haveEquipped($item`Monodent of the Sea`) &&
+        haveEquipped($item`blood cubic zirconia`),
       Macro.if_(
         "!monsterphylum Fish",
         Macro.trySkill(MonodentOfTheSea.skills.TalkToSomeFish),
@@ -957,8 +958,8 @@ export class Macro extends StrictMacro {
     );
   }
 
-  static refractedGaze(): Macro {
-    return new Macro().duplicate();
+  static refractedGaze(useFeesh: boolean): Macro {
+    return new Macro().refractedGaze(useFeesh);
   }
 
   farmingBanish(banish: BanishMethod | null): Macro {

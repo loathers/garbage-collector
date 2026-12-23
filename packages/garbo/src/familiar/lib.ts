@@ -28,7 +28,7 @@ import {
 } from "../turns";
 import { garboValue } from "../garboValue";
 import { copyTargetCount } from "../target/fights";
-import { canBullseye, safeToAttemptBullseye } from "../resources/everfullDarts";
+import { redRayKill } from "../resources/redRay";
 import { FarmingStrategy } from "../farmingStrategy";
 
 export type FamiliarMode = "barf" | "free" | "target" | "run";
@@ -100,8 +100,7 @@ export function canOpenRedPresent(): boolean {
   return (
     have($familiar`Crimbo Shrub`) &&
     !have($effect`Everything Looks Red`) &&
-    !have($skill`Free-For-All`) &&
-    !(safeToAttemptBullseye() && canBullseye()) &&
+    redRayKill() === null &&
     get("shrubGifts") === "meat" &&
     sober()
   );

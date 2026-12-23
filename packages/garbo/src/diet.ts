@@ -81,6 +81,7 @@ import {
   getAverageAdventures,
   getModifier,
   getRemainingLiver,
+  getRemainingStomach,
   getSongCount,
   getSongLimit,
   have,
@@ -1617,7 +1618,12 @@ export function computeDiet(): {
   };
 }
 
-type DietName = "FULL" | "SHOTGLASS" | "PANTSGIVING" | "SWEATPANTS";
+type DietName =
+  | "FULL"
+  | "SHOTGLASS"
+  | "PANTSGIVING"
+  | "SWEATPANTS"
+  | "GLUTTONY";
 
 function printDiet(diet: Diet<Note>, name: DietName) {
   print(`===== ${name} DIET =====`);
@@ -2113,7 +2119,21 @@ export function runDiet(): void {
         cliExecute("barrelprayer buff");
       }
 
-      consumeDiet(dietBuilder.diet(), "FULL");
+      const diet = dietBuilder.diet();
+      consumeDiet(diet, "FULL");
+
+      // Gluttony refunds one fullness after a large meal. The food must
+      // still fit at full size, and the refund may already be spent.
+      if (
+        getRemainingStomach() === 1 &&
+        have($skill`Gluttony Enthusiast`) &&
+        diet.entries.some(
+          (entry) => entry.quantity > 0 && entry.target().item.fullness >= 6,
+        )
+      ) {
+        consumeDiet(dietBuilder.pantsgiving(), "GLUTTONY");
+      }
+
       const organChecks = [
         { current: myInebriety, max: inebrietyLimit },
         { current: mySpleenUse, max: spleenLimit },

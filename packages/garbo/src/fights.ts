@@ -409,8 +409,7 @@ export function dailyFights(): void {
         }
         set(property, true);
         postCombatActions();
-        const predictedNextFight = getNextCopyTargetFight();
-        if (!predictedNextFight?.draggable) doSausage();
+        doSausage(getNextCopyTargetFight());
         doGhost();
       }
     }
@@ -462,9 +461,7 @@ export function dailyFights(): void {
 
       nextFight = getNextCopyTargetFight();
 
-      if (romanticMonsterImpossible() && (!nextFight || !nextFight.draggable)) {
-        doSausage();
-      }
+      if (romanticMonsterImpossible()) doSausage(nextFight);
       doGhost();
     }
   }
@@ -1177,7 +1174,9 @@ export function freeFights(): void {
   postFreeFightDailySetup();
 }
 
-function doSausage(): void {
+function doSausage(nextFight: CopyTargetFight | null): void {
+  // A sausage goblin would replace the monster Lust Enthusiast replays.
+  if (nextFight?.draggable || nextFight?.name === "Lust Enthusiast") return;
   if (!kramcoGuaranteed()) {
     return;
   }

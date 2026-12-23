@@ -43,6 +43,7 @@ import { GarboFreeFightTask } from "./freeFight/lib";
 import { sandwormFamiliar } from "../familiar/sandwormFamiliar";
 import { sober } from "../lib";
 import { safeSweatBulletCasts } from "../resources/bloodCubicZirconia";
+import { equipmentFreeRedRay } from "../resources/redRay";
 import { acquire } from "../acquire";
 
 function sandwormSpec(spec: OutfitSpec = {}): OutfitSpec {
@@ -239,11 +240,11 @@ const SANDWORM_TASK_DEFINITIONS = [
     combatCount: () => floor(myLightning() / 20),
   },
   {
-    name: $skill`Free-For-All`.name,
-    ready: () => drumMachineWorthIt() && have($skill`Free-For-All`),
+    name: "Free-For-All or Wrath Enthusiast",
+    ready: () => drumMachineWorthIt() && equipmentFreeRedRay() !== null,
     completed: () => have($effect`Everything Looks Red`),
     combat: new GarboStrategy(() =>
-      sandwormMacro().trySkill($skill`Free-For-All`),
+      sandwormMacro().tryHaveSkill(equipmentFreeRedRay()),
     ),
     outfit: () => sandwormOutfit({}, { everythingLooks: true }),
     combatCount: () => (!have($effect`Everything Looks Red`) ? 1 : 0),
