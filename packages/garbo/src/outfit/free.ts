@@ -27,6 +27,7 @@ import {
   MEAT_TARGET_MULTIPLIER,
 } from "../lib";
 import { AdventureArgument, toAdventure, wanderer } from "../garboWanderer";
+import { effectValue } from "../potions";
 
 import { applyBjorn, chooseBjorn } from "./bjorn";
 import { bonusGear, toyCupidBow } from "./dropsgear";
@@ -152,8 +153,9 @@ export function freeFightOutfit(
 
   const bjornChoice = chooseBjorn(outfit.familiar, values, { outcomes });
 
-  if (get("_vampyreCloakeFormUses") < 10) {
-    outfit.setBonus($item`vampyric cloake`, 500);
+  const cloake = $item`vampyric cloake`;
+  if (get("_vampyreCloakeFormUses") < 10 && outfit.canEquip(cloake)) {
+    outfit.setBonus(cloake, effectValue($effect`Wolfish Form`, 1));
   }
 
   outfit.addBonuses(
