@@ -37,6 +37,7 @@ import { getUsingFreeBunnyBanish } from "../../lib";
 import { magnifyingGlass } from "../../outfit/dropsgear";
 import { BonusEquipMode, bonusGearValues } from "../../outfit/lib";
 import { freeFightOutfit } from "../../outfit/free";
+import { adventureValues } from "../../outfit/valuation";
 import { crateStrategy, doingGregFight } from "../../resources/extrovermectin";
 import {
   timeSpinnerRefused,
@@ -154,7 +155,11 @@ function pygmyTask({
           avoid: $items`Staff of Queso Escusado, stinky cheese sword`,
           bonuses: new Map([
             [$item`garbage sticker`, 100],
-            ...bonusGearValues([magnifyingGlass], BonusEquipMode.FREE),
+            ...bonusGearValues(
+              [magnifyingGlass],
+              BonusEquipMode.FREE,
+              adventureValues(adventure.target, { freeFight: true }),
+            ),
           ]),
         },
         adventure,

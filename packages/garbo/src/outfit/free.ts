@@ -147,13 +147,13 @@ export function freeFightOutfit(
     );
   }
 
-  const bjornChoice = chooseBjorn(mode, outfit.familiar, { outcomes });
+  const bjornChoice = chooseBjorn(mode, outfit.familiar, values, { outcomes });
 
   if (get("_vampyreCloakeFormUses") < 10) {
     outfit.setBonus($item`vampyric cloake`, 500);
   }
 
-  outfit.addBonuses(bonusGear(mode, { outcomes }));
+  outfit.addBonuses(bonusGear(mode, values, { outcomes }));
   applyCheeseBonus(outfit, mode);
 
   outfit.setBonus($item`tiny stillsuit`, stillsuitBonus());

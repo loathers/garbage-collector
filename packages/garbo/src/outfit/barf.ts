@@ -113,19 +113,20 @@ export function computeBarfOutfit(
   const outfit = createOutfit(spec, adventure.location);
 
   const baseValues = adventureValues(adventure.target);
+  const { itemDropValue } = baseValues;
   const specialFamiliar = specialFamiliarOutfits.get(spec.familiar);
-  const objective = specialFamiliar?.itemDropObjective?.(baseValues.itemDrop);
+  const objective = specialFamiliar?.itemDropObjective?.(itemDropValue);
   const values = objective
-    ? { ...baseValues, itemDrop: objective.valuePerItemDrop }
+    ? { ...baseValues, itemDropValue: objective.valuePerItemDrop }
     : baseValues;
 
-  outfit.addBonuses(bonusGear(BonusEquipMode.BARF, { simulate }));
+  outfit.addBonuses(bonusGear(BonusEquipMode.BARF, values, { simulate }));
   applyCheeseBonus(outfit, BonusEquipMode.BARF);
 
   if (specialFamiliar?.equip) outfit.equip(specialFamiliar.equip);
   specialFamiliar?.configureOutfit?.(outfit);
 
-  const bjornChoice = chooseBjorn(BonusEquipMode.BARF, spec.familiar, {
+  const bjornChoice = chooseBjorn(BonusEquipMode.BARF, spec.familiar, values, {
     simulate,
   });
 

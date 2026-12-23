@@ -25,7 +25,6 @@ import {
   waterBreathingEquipment,
 } from "./lib";
 import { adventureValues } from "./valuation";
-import { targetingMeat } from "../lib";
 import { globalOptions } from "../config";
 import { booleanModifier, cliExecute } from "kolmafia";
 import { shouldRedigitize } from "../combat";
@@ -38,9 +37,12 @@ export function meatTargetOutfit(
 ): Outfit {
   const adventure = toAdventure(adventureArgument);
   const { location, target } = adventure;
-  const isCopyTarget = target === globalOptions.target;
   const outfit = createOutfit(spec, location);
   const values = adventureValues(target);
+  const { monsters, meatDropValue } = values;
+  const isCopyTarget = (monsters.get(globalOptions.target) ?? 0) > 0;
+  const meatTarget = meatDropValue * 100 > 250;
+  const mode = meatTarget ? BonusEquipMode.MEAT_TARGET : BonusEquipMode.FREE;
   applyDropValues(outfit, values);
 
   if (
@@ -63,13 +65,10 @@ export function meatTargetOutfit(
     }
   }
 
-  applyCheeseBonus(
-    outfit,
-    targetingMeat() ? BonusEquipMode.MEAT_TARGET : BonusEquipMode.FREE,
-  );
+  applyCheeseBonus(outfit, mode);
   outfit.avoid.push($item`cheap sunglasses`); // Even if we're adventuring in Barf Mountain itself, these are bad
   const familiarNeedsToBreathe = familiarSlotNeededForBreathing(location);
-  outfit.familiar ??= targetingMeat()
+  outfit.familiar ??= meatTarget
     ? familiarNeedsToBreathe
       ? underwaterMeatFamiliar()
       : meatFamiliar()
@@ -83,10 +82,7 @@ export function meatTargetOutfit(
 
   equipRedPresentSunglasses(outfit);
 
-  const bjornChoice = chooseBjorn(
-    targetingMeat() ? BonusEquipMode.MEAT_TARGET : BonusEquipMode.FREE,
-    outfit.familiar,
-  );
+  const bjornChoice = chooseBjorn(mode, outfit.familiar, values);
 
   if (underwater(location)) {
     // The bjornalike is force-equipped below, so claim the hat or back slot for breathing gear first
@@ -112,13 +108,9 @@ export function meatTargetOutfit(
     outfit.setModes({ jillcandle: "ultraviolet" });
   }
 
-  useUPCsIfNeeded(outfit);
+  useUPCsIfNeeded(outfit, values);
 
-  outfit.addBonuses(
-    bonusGear(
-      targetingMeat() ? BonusEquipMode.MEAT_TARGET : BonusEquipMode.FREE,
-    ),
-  );
+  outfit.addBonuses(bonusGear(mode, values));
 
   outfit.addBonuses(toyCupidBow(outfit, adventure));
 

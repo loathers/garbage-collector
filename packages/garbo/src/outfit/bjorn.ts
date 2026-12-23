@@ -10,14 +10,9 @@ import {
   sumNumbers,
 } from "libram";
 import { garboAverageValue, garboValue } from "../garboValue";
-import {
-  bestBjornalike,
-  BonusEquipMode,
-  LIMITED_DROP_MODES,
-  modeValueOfItem,
-  modeValueOfMeat,
-} from "./lib";
+import { bestBjornalike, BonusEquipMode, LIMITED_DROP_MODES } from "./lib";
 import { CombatOutcomes, combatOutcomeWeight } from "../lib";
+import type { OutfitValues } from "./valuation";
 
 type BjornChoice = { familiar: Familiar; value: number };
 
@@ -33,6 +28,7 @@ function dropsValueFunction(drops: Item[] | Map<Item, number>): number {
 export function chooseBjorn(
   mode: BonusEquipMode,
   familiar: Familiar,
+  { meatDropValue, itemDropValue }: OutfitValues,
   {
     simulate = false,
     outcomes = "win",
@@ -44,13 +40,12 @@ export function chooseBjorn(
   const leprechaunMultiplier = findLeprechaunMultiplier(familiar);
   const fairyMultiplier = findFairyMultiplier(familiar);
   const ignoreLimitedDrops = simulate || !LIMITED_DROP_MODES.includes(mode);
-  const meatValue = modeValueOfMeat(mode);
-  const itemValue = modeValueOfItem(mode);
   const [weightCoefficient, meatCoefficient, itemCoefficient] = [
-    meatValue * (2 * leprechaunMultiplier + Math.sqrt(leprechaunMultiplier)) +
-      itemValue * (fairyMultiplier + Math.sqrt(fairyMultiplier) / 2),
-    meatValue,
-    itemValue,
+    meatDropValue *
+      (2 * leprechaunMultiplier + Math.sqrt(leprechaunMultiplier)) +
+      itemDropValue * (fairyMultiplier + Math.sqrt(fairyMultiplier) / 2),
+    meatDropValue,
+    itemDropValue,
   ].map((value) => Math.round(value * 1000) / 1000);
   const modifierValueFunction = CrownOfThrones.createModifierValueFunction(
     ["Familiar Weight", "Meat Drop", "Item Drop"],

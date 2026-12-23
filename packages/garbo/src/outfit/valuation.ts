@@ -9,19 +9,22 @@ import { expectedItemDropValue, isFree, songboomMeat } from "../lib";
 
 export type OutfitValues = {
   monsters: ReadonlyMap<Monster, number>;
-  meatDrop: number;
-  itemDrop: number;
+  meatDropValue: number;
+  itemDropValue: number;
 };
 
 function monsterWeights(target: AdventureTarget): ReadonlyMap<Monster, number> {
-  const monsters = [...adventureTargetToWeightedMap(target)];
+  const encounters = [...adventureTargetToWeightedMap(target)];
 
-  if (monsters.some(([, weight]) => !Number.isFinite(weight) || weight < 0)) {
+  if (encounters.some(([, weight]) => !Number.isFinite(weight) || weight < 0)) {
     throw new Error("Adventure weights must be finite and nonnegative.");
   }
 
+  // Compare equipment bonuses per combat.
+  const monsters = encounters.filter(
+    ([monster, weight]) => monster !== $monster.none && weight > 0,
+  );
   const totalWeight = sum(monsters, 1);
-  if (totalWeight === 0) return new Map();
   return new Map(
     monsters.map(([monster, weight]) => [monster, weight / totalWeight]),
   );
@@ -35,17 +38,14 @@ function meatValue(
 
   const singAlongMeat = songboomMeat();
   return sum([...monsters], ([monster, weight]) =>
-    monster === $monster.none || isFree(monster)
-      ? 0
-      : (weight * (meatDrop(monster) + singAlongMeat)) / 100,
+    isFree(monster) ? 0 : (weight * (meatDrop(monster) + singAlongMeat)) / 100,
   );
 }
 
 function itemValue(monsters: ReadonlyMap<Monster, number>): number {
-  return sum([...monsters], ([monster, weight]) =>
-    monster === $monster.none || weight === 0
-      ? 0
-      : weight * expectedItemDropValue(monster),
+  return sum(
+    [...monsters],
+    ([monster, weight]) => weight * expectedItemDropValue(monster),
   );
 }
 
@@ -66,7 +66,7 @@ export function adventureValues(
   const monsters = monsterWeights(target);
   return {
     monsters,
-    meatDrop: meatValue(monsters, freeFight),
-    itemDrop: itemValue(monsters),
+    meatDropValue: meatValue(monsters, freeFight),
+    itemDropValue: itemValue(monsters),
   };
 }

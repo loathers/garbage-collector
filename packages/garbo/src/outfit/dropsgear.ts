@@ -44,7 +44,7 @@ import {
   juneCleaverChoiceValues,
   maxPassiveDamage,
   monsterManuelAvailable,
-  targetPointerRingMeat,
+  pointerRingMeat,
   valueJuneCleaverOption,
 } from "../lib";
 import {
@@ -64,8 +64,8 @@ import {
   bonusGearValues,
   FREE_MODES,
   LIMITED_DROP_MODES,
-  modeValueOfMeat,
 } from "./lib";
+import type { OutfitValues } from "./valuation";
 
 const mafiaThumbRing = new BonusGear($item`mafia thumb ring`, {
   modes: [BonusEquipMode.MEAT_TARGET, BonusEquipMode.BARF],
@@ -282,14 +282,14 @@ const snowSuit = new BonusGear($item`Snow Suit`, {
 const mayflowerBouquet = new BonusGear($item`Mayflower bouquet`, {
   circumstantial: true,
   modes: LIMITED_DROP_MODES,
-  value: (mode) => {
+  value: (_mode, { meatDropValue }) => {
     // +40% meat drop 12.5% of the time (effectively 5%)
     // Drops flowers 50% of the time, wiki says 5-10 a day.
     // Theorized that flower drop rate drops off but no info on wiki.
     // During testing I got 4 drops then the 5th took like 40 more adventures
     // so let's just assume rate drops by 11% with a min of 1% ¯\_(ツ)_/¯
 
-    const sporadicMeatBonus = (40 * 0.125 * modeValueOfMeat(mode)) / 100;
+    const sporadicMeatBonus = (40 * 0.125 * meatDropValue) / 100;
     const averageFlowerValue =
       garboAverageValue(
         ...$items`tin magnolia, upsy daisy, lesser grodulated violet, half-orchid, begpwnia`,
@@ -339,11 +339,15 @@ const bindlestocking = new BonusGear($item`bindlestocking`, {
 
 const simpleTargetCrits = new BonusGear($item`mafia pointer finger ring`, {
   modes: [BonusEquipMode.MEAT_TARGET],
-  available: () =>
+  available: (_mode, { meatDropValue }) =>
     ((have($skill`Furious Wallop`) && myFury() > 0) ||
       have($skill`Head in the Game`)) &&
-    !globalOptions.target.attributes.includes("FREE"),
-  value: () => targetPointerRingMeat(),
+    meatDropValue > 0,
+  value: (_mode, { monsters }) =>
+    sum(
+      [...monsters],
+      ([monster, weight]) => weight * pointerRingMeat(monster),
+    ),
 });
 
 const batWings = new BonusGear($item`bat wings`, {
@@ -640,6 +644,7 @@ const BONUS_GEAR: readonly BonusGear[] = [
 
 export function bonusGear(
   mode: BonusEquipMode,
+  values: OutfitValues,
   options: BonusGearSelection = {},
 ): Map<Item, number> {
   // Ordinary free fights do not charge the glass. Pygmies use its instance
@@ -648,5 +653,5 @@ export function bonusGear(
     (bonusGear) =>
       bonusGear !== magnifyingGlass || mode === BonusEquipMode.BARF,
   );
-  return bonusGearValues(gear, mode, options);
+  return bonusGearValues(gear, mode, values, options);
 }
