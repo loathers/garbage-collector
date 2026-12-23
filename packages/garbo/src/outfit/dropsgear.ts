@@ -284,7 +284,7 @@ const mayflowerBouquet = new BonusGear($item`Mayflower bouquet`, {
     // During testing I got 4 drops then the 5th took like 40 more adventures
     // so let's just assume rate drops by 11% with a min of 1% ¯\_(ツ)_/¯
 
-    const sporadicMeatBonus = (40 * 0.125 * meatDropValue) / 100;
+    const sporadicMeatBonus = 40 * 0.125 * meatDropValue;
     const averageFlowerValue =
       garboAverageValue(
         ...$items`tin magnolia, upsy daisy, lesser grodulated violet, half-orchid, begpwnia`,
