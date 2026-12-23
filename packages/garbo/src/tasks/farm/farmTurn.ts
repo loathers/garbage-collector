@@ -75,10 +75,7 @@ export function FarmTurnQuest(): Quest<
     tasks: [
       {
         name: "Parachute",
-        adventure: () => ({
-          target: FarmingStrategy.primaryMonster(),
-          location: FarmingStrategy.location,
-        }),
+        adventure: () => FarmingStrategy.primaryMonster(),
         ready: () =>
           CrepeParachute.have() &&
           shouldCheckParachute() &&

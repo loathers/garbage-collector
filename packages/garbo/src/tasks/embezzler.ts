@@ -2,7 +2,6 @@ import { Quest } from "grimoire-kolmafia";
 import {
   $effect,
   $item,
-  $items,
   $location,
   $monster,
   have,
@@ -33,10 +32,13 @@ export function embezzlerFights(...exludedLuckySources: LuckySource[]): number {
 export const embezzlerFightTask = {
   name: "Fight Lucky Embezzler",
   outfit: () =>
-    meatTargetOutfit(sober() ? {} : { equip: $items`Drunkula's wineglass` }, {
-      location: $location`Cobb's Knob Treasury`,
-      target: $monster`Knob Goblin Embezzler`,
-    }),
+    meatTargetOutfit(
+      {},
+      {
+        location: $location`Cobb's Knob Treasury`,
+        target: $monster`Knob Goblin Embezzler`,
+      },
+    ),
   ready: () => canAdventure($location`Cobb's Knob Treasury`),
   completed: () => !have($effect`Lucky!`),
   adventure: $location`Cobb's Knob Treasury`,

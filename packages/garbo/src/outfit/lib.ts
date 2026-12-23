@@ -124,10 +124,22 @@ export function createOutfit(spec: OutfitSpec, location: Location): Outfit {
   cleaverCheck();
   validateGarbageFoldable(spec);
   setLocation(location);
-  return Outfit.from(
+
+  const outfit = Outfit.from(
     spec,
     new Error(`Failed to construct outfit from spec ${JSON.stringify(spec)}!`),
   );
+
+  if (!sober()) {
+    const wineglass = $item`Drunkula's wineglass`;
+    if (location === $location.none || location === $location`Drunken Stupor`) {
+      outfit.avoid.push(wineglass);
+    } else if (!outfit.equip(wineglass, $slot`off-hand`)) {
+      throw new Error(`Unable to equip Drunkula's wineglass for ${location}.`);
+    }
+  }
+
+  return outfit;
 }
 
 export function applyDropValues(

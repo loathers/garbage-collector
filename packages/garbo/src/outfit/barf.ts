@@ -21,7 +21,6 @@ import {
   undelay,
 } from "libram";
 import { barfFamiliar } from "../familiar/barfFamiliar";
-import { sober } from "../lib";
 import { applyBjorn, chooseBjorn } from "./bjorn";
 import {
   bonusGear,
@@ -132,14 +131,9 @@ export function computeBarfOutfit(
     maximumItemDrop: objective?.maximumItemDrop,
   });
 
-  if (!sober()) {
-    if (!outfit.equip($item`Drunkula's wineglass`)) {
-      throw new Error(
-        "We're overdrunk but have found ourself unable to equip a wineglass!",
-      );
-    }
-  } else {
+  if (!outfit.haveEquipped($item`Drunkula's wineglass`, $slot`off-hand`)) {
     if (
+      adventure.location.wanderers &&
       have($item`protonic accelerator pack`) &&
       get("questPAGhost") === "unstarted" &&
       get("nextParanormalActivity") <= totalTurnsPlayed()
@@ -153,7 +147,7 @@ export function computeBarfOutfit(
     }
   }
 
-  if (getKramcoWandererChance() > 0.05) {
+  if (adventure.location.wanderers && getKramcoWandererChance() > 0.05) {
     outfit.equip($item`Kramco Sausage-o-Matic™`);
   }
 

@@ -68,7 +68,7 @@ import {
 import { meatTargetOutfit } from "../../outfit/target";
 import { ThesisTask } from "../thesis";
 import { FarmingTask } from "../engine";
-import { FarmingContext } from "../context";
+import { AdventureContext, FarmingContext } from "../context";
 import {
   canContinue,
   shouldCheckParachute,
@@ -215,8 +215,8 @@ const mimicSpec = () =>
     ? { familiar: $familiar`Chest Mimic` }
     : {};
 
-const wineglassSpec = (): OutfitSpec =>
-  sober() ? {} : { offhand: $item`Drunkula's wineglass` };
+const lianaOutfit = ({ adventure }: AdventureContext) =>
+  freeFightOutfit({ weapon: $item`antique machete` }, adventure);
 
 const digitizedTarget = () =>
   SourceTerminal.have() &&
@@ -241,7 +241,7 @@ const BarfTurnTasks: FarmingTask[] = [
       totalTurnsPlayed() % 37 === 0,
     completed: () => totalTurnsPlayed() === get("lastLightsOutTurn"),
     do: () => get("nextSpookyravenStephenRoom") as Location,
-    outfit: ({ adventure }) => meatTargetOutfit(wineglassSpec(), adventure),
+    outfit: ({ adventure }) => meatTargetOutfit({}, adventure),
     spendsTurn: isSteve,
     combat: new GarboStrategy(() =>
       Macro.if_(
@@ -309,7 +309,6 @@ const BarfTurnTasks: FarmingTask[] = [
     () => ({
       equip: [
         $item`"I Voted!" sticker`,
-        ...(!sober() && !isGhost() ? $items`Drunkula's wineglass` : []),
         ...(!have($item`mutant crown`) && isMutant()
           ? $items`mutant arm, mutant legs`.filter((i) => have(i))
           : []),
@@ -357,8 +356,8 @@ const BarfTurnTasks: FarmingTask[] = [
     completed: () => Counter.get("Digitize Monster") > 0,
     outfit: ({ adventure }) =>
       digitizedTarget()
-        ? meatTargetOutfit({ ...mimicSpec(), ...wineglassSpec() }, adventure)
-        : freeFightOutfit(wineglassSpec(), adventure),
+        ? meatTargetOutfit(mimicSpec(), adventure)
+        : freeFightOutfit({}, adventure),
     do: ({ adventure }) => adventure.location,
     choices: ({ adventure }) => adventure.choices,
     combat: new GarboStrategy(...digitizeMacros()),
@@ -376,8 +375,8 @@ const BarfTurnTasks: FarmingTask[] = [
     outfit: ({ adventure }) =>
       LegendarySealClubbingClub.clubIntoNextWeekMonster() ===
       globalOptions.target
-        ? meatTargetOutfit({ ...mimicSpec(), ...wineglassSpec() }, adventure)
-        : freeFightOutfit(wineglassSpec(), adventure),
+        ? meatTargetOutfit(mimicSpec(), adventure)
+        : freeFightOutfit({}, adventure),
     do: ({ adventure }) => adventure.location,
     choices: ({ adventure }) => adventure.choices,
     combat: new GarboStrategy(() => Macro.target("club 'em into next week")),
@@ -392,7 +391,6 @@ const BarfTurnTasks: FarmingTask[] = [
       sober()
         ? { offhand: $item`Kramco Sausage-o-Matic™` }
         : {
-            offhand: $item`Drunkula's wineglass`,
             familiar: $familiar`Left-Hand Man`,
             famequip: $item`Kramco Sausage-o-Matic™`,
           },
@@ -723,30 +721,18 @@ const BarfTurnTasks: FarmingTask[] = [
       getStep("questL11Worship") > 3 &&
       have($item`antique machete`), // TODO Support other machete's
     completed: () => have($effect`Everything looks Beige`),
-    outfit: () =>
-      freeFightOutfit({ weapon: $item`antique machete` }, Location.none),
+    outfit: lianaOutfit,
     do: () => CrepeParachute.fight($monster`dense liana`),
     combat: new GarboStrategy(() =>
       Macro.abortWithMsg(
         "Did not instantly kill the Liana, check what went wrong",
       ),
     ),
-    prepare: () => {
-      if (!sober()) {
-        freeFightOutfit(
-          { offhand: $item`Drunkula's wineglass` },
-          Location.none,
-        ).dress();
-      }
-      withChoice(785, 6, () =>
-        adv1($location`An Overgrown Shrine (Northeast)`, -1, ""),
-      );
-      if (!sober()) {
-        freeFightOutfit(
-          { weapon: $item`antique machete` },
-          Location.none,
-        ).dress();
-      }
+    prepare: (context) => {
+      const shrine = $location`An Overgrown Shrine (Northeast)`;
+      if (!sober()) freeFightOutfit({}, shrine).dress();
+      withChoice(785, 6, () => adv1(shrine, -1, ""));
+      if (!sober()) lianaOutfit(context).dress();
     },
     post: () => {
       if (!have($effect`Everything looks Beige`)) updateParachuteFailure();
@@ -791,9 +777,7 @@ const BarfTurnTasks: FarmingTask[] = [
     outfit: ({ adventure }) =>
       freeFightOutfit(
         {
-          equip: sober()
-            ? $items`Peridot of Peril`
-            : $items`Peridot of Peril, Drunkula's wineglass`,
+          equip: $items`Peridot of Peril`,
           familiar: $familiar`Cookbookbat`,
         },
         adventure,
