@@ -36,7 +36,7 @@ export function freeFightTask<
   Context extends AdventureContext = AdventureContext,
 >(fragment: FreeFightFragment<Context>) {
   const outfit = ({ adventure }: AdventureContext) =>
-    freeFightOutfit({}, adventure);
+    freeFightOutfit(adventure);
   return { outfit, ...DEFAULT_FREE_FIGHT_TASK, ...fragment };
 }
 

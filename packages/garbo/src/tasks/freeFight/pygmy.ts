@@ -34,8 +34,6 @@ import { Macro } from "../../combat";
 import { GarboStrategy } from "../../combatStrategy";
 import { globalOptions } from "../../config";
 import { getUsingFreeBunnyBanish } from "../../lib";
-import { magnifyingGlass } from "../../outfit/dropsgear";
-import { BonusEquipMode, bonusGearValues } from "../../outfit/lib";
 import { freeFightOutfit } from "../../outfit/free";
 import { crateStrategy, doingGregFight } from "../../resources/extrovermectin";
 import {
@@ -132,11 +130,13 @@ type PygmyTaskFragment = Omit<
 > &
   Partial<Pick<FreeFightFragment, "do" | "tentacle">> & {
     equip?: Delayed<OutfitSpec["equip"]>;
+    usesBowl?: Delayed<boolean>;
     prepare?: () => void;
   };
 
 function pygmyTask({
   equip = [],
+  usesBowl = true,
   prepare = () => {
     retrieveItem(bowl);
   },
@@ -149,16 +149,16 @@ function pygmyTask({
     combat: new GarboStrategy(pygmyMacro),
     outfit: ({ adventure }) =>
       freeFightOutfit(
+        adventure,
         {
           equip: undelay(equip),
           avoid: $items`Staff of Queso Escusado, stinky cheese sword`,
-          bonuses: new Map([
-            [$item`garbage sticker`, 100],
-            ...bonusGearValues([magnifyingGlass], BonusEquipMode.FREE),
-          ]),
+          bonuses: new Map([[$item`garbage sticker`, 100]]),
         },
-        adventure,
-        { familiarOptions: { canChooseMacro: false } },
+        {
+          familiarOptions: { canChooseMacro: false },
+          countsAsTurnForGear: undelay(usesBowl),
+        },
       ),
     prepare: () => {
       closetBalls();
@@ -197,8 +197,8 @@ export const PygmyFightTasks = [
       retrieveItem(clamp(9 - get("_drunkPygmyBanishes"), 0, 9), bowl);
       for (const { item } of pygmyBanishHandlers) retrieveItem(item);
     },
-    // Preserve the initial stage's original outfit rather than the later orb/saber setup.
-    outfit: () => freeFightOutfit({}, { location: alley, target: drunk }),
+    outfit: ({ adventure }) =>
+      freeFightOutfit(adventure, {}, { countsAsTurnForGear: true }),
     combatCount: () => clamp(9 - get("_drunkPygmyBanishes"), 0, 9),
   }),
   pygmyTask({
@@ -249,6 +249,7 @@ export const PygmyFightTasks = [
     ),
     choices: { 1387: 2 },
     equip: [saber],
+    usesBowl: () => !saberFriends(),
     tentacle: false,
     combatCount: () =>
       Math.max(0, 5 - get("_saberForceUses")) * 3 +

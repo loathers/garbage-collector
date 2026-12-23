@@ -111,7 +111,7 @@ const BuffExtensionTasks: GarboTask[] = [
       ),
     ),
     outfit: () =>
-      freeFightOutfit(toSpec(getRun()), $location`The Hidden Temple`),
+      freeFightOutfit($location`The Hidden Temple`, toSpec(getRun())),
     choices: { 582: 1, 579: 3 },
     spendsTurn: false,
     limit: { tries: 5 }, // Stone-faced should immediately get us the Fitting In adventure. If we try this many times, something has gone wrong

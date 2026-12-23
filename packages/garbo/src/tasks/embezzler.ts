@@ -2,7 +2,6 @@ import { Quest } from "grimoire-kolmafia";
 import {
   $effect,
   $item,
-  $items,
   $location,
   $monster,
   have,
@@ -33,7 +32,7 @@ export function embezzlerFights(...exludedLuckySources: LuckySource[]): number {
 export const embezzlerFightTask = {
   name: "Fight Lucky Embezzler",
   outfit: () =>
-    meatTargetOutfit(sober() ? {} : { equip: $items`Drunkula's wineglass` }, {
+    meatTargetOutfit({
       location: $location`Cobb's Knob Treasury`,
       target: $monster`Knob Goblin Embezzler`,
     }),

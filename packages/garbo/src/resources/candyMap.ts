@@ -197,7 +197,7 @@ export function doCandyTrick() {
           "We thought we had an appropriate hat for tricking, but we did not.",
         );
       }
-      return freeFightOutfit({ hat }, $location`Trick-or-Treating`);
+      return freeFightOutfit($location`Trick-or-Treating`, { hat });
     },
     combat: new GarboStrategy(() => Macro.basicCombat()),
     spendsTurn: false,

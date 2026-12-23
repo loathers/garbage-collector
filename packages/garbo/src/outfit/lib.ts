@@ -12,7 +12,7 @@ import {
   mallPrice,
   myClass,
   numericModifier,
-  Slot,
+  setLocation,
   toInt,
   toSlot,
   visitUrl,
@@ -32,6 +32,7 @@ import {
   getFoldGroup,
   have,
   Requirement,
+  sum,
   undelay,
 } from "libram";
 import { underwater } from "garbo-lib";
@@ -43,40 +44,44 @@ import {
   CombatOutcome,
   CombatOutcomes,
   combatOutcomeWeight,
+  isFree,
   sober,
-  targetMeat,
 } from "../lib";
 import {
   estimatedGarboTurns,
   highMeatMonsterCount,
   wanderingCopytargetsRemaining,
 } from "../turns";
-import { FarmingStrategy } from "../farmingStrategy";
+import type { OutfitValues } from "./valuation";
 
-export enum BonusEquipMode {
-  FREE,
-  MEAT_TARGET,
-  DMT,
-  BARF,
+export type GearValuation = OutfitValues & {
+  countsAsTurnForGear?: boolean;
+  valueAtEndOfDay?: boolean;
+  avoidTrackedDrops?: boolean;
+};
+
+function chanceToCountAsTurnForGear({
+  countsAsTurnForGear,
+  monsters,
+}: GearValuation): number {
+  if (countsAsTurnForGear !== undefined) return Number(countsAsTurnForGear);
+  return sum([...monsters], ([monster, rate]) => (isFree(monster) ? 0 : rate));
 }
 
-export const FREE_MODES: readonly BonusEquipMode[] = [
-  BonusEquipMode.FREE,
-  BonusEquipMode.DMT,
-];
-
-export const LIMITED_DROP_MODES: readonly BonusEquipMode[] = [
-  BonusEquipMode.FREE,
-  BonusEquipMode.BARF,
-];
+export function valueLimitedDrops({
+  valueAtEndOfDay,
+  avoidTrackedDrops,
+}: GearValuation): boolean {
+  return !valueAtEndOfDay && !avoidTrackedDrops;
+}
 
 type BonusGearOptions = {
   outcomes?: readonly CombatOutcome[];
+  requiresTurn?: boolean;
   circumstantial?: boolean;
   requireOwned?: boolean;
-  modes?: readonly BonusEquipMode[];
-  available?: Delayed<boolean, [mode: BonusEquipMode]>;
-  value: Delayed<number | null, [mode: BonusEquipMode]>;
+  available?: Delayed<boolean, [values: GearValuation]>;
+  value: Delayed<number | null, [values: GearValuation]>;
 };
 
 export class BonusGear {
@@ -89,61 +94,74 @@ export class BonusGear {
     this.circumstantial = options.circumstantial ?? false;
   }
 
-  value(mode: BonusEquipMode, outcomes: CombatOutcomes = "win"): number | null {
-    if (this.options.modes && !this.options.modes.includes(mode)) {
-      return null;
-    }
+  value(
+    values: GearValuation,
+    outcomes: CombatOutcomes = "win",
+  ): number | null {
+    const turnChance = this.options.requiresTurn
+      ? chanceToCountAsTurnForGear(values)
+      : 1;
     if (
+      turnChance === 0 ||
       (this.options.requireOwned !== false && !have(this.item)) ||
-      !undelay(this.options.available ?? true, mode)
+      !undelay(this.options.available ?? true, values)
     ) {
       return null;
     }
 
     // State and price reads must wait until valuation, after startup setup.
-    const value = undelay(this.options.value, mode);
-    // Weight after valuation so cached base values stay independent of the outcome mix.
+    const value = undelay(this.options.value, values);
+    // Apply probabilities after valuation so the cached base values stay reusable.
     return value === null
       ? null
-      : value * combatOutcomeWeight(outcomes, this.options.outcomes ?? ["win"]);
+      : value *
+          turnChance *
+          combatOutcomeWeight(outcomes, this.options.outcomes ?? ["win"]);
   }
 }
 
-export type BonusGearSelection = {
-  simulate?: boolean;
-  slot?: Slot;
-  outcomes?: CombatOutcomes;
-};
+export function createOutfit(
+  location: Location,
+  spec: OutfitSpec = {},
+): Outfit {
+  cleaverCheck();
+  validateGarbageFoldable(spec);
+  setLocation(location);
 
-export function bonusGearValues(
-  gear: readonly BonusGear[],
-  mode: BonusEquipMode,
-  options: BonusGearSelection = {},
-): Map<Item, number> {
-  return new Map(
-    gear
-      .filter(
-        (bonusGear) =>
-          (!options.simulate || !bonusGear.circumstantial) &&
-          (!options.slot || toSlot(bonusGear.item) === options.slot),
-      )
-      .flatMap((bonusGear) => {
-        const value = bonusGear.value(mode, options.outcomes);
-        // An explicit zero or negative bonus still matters to the outfit.
-        return value === null ? [] : [[bonusGear.item, value] as const];
-      }),
+  const outfit = Outfit.from(
+    spec,
+    new Error(`Failed to construct outfit from spec ${JSON.stringify(spec)}!`),
   );
+
+  if (!sober()) {
+    const wineglass = $item`Drunkula's wineglass`;
+    if (location === $location.none || location === $location`Drunken Stupor`) {
+      outfit.avoid.push(wineglass);
+    } else if (!outfit.equip(wineglass, $slot`off-hand`)) {
+      throw new Error(`Unable to equip Drunkula's wineglass for ${location}.`);
+    }
+  }
+
+  return outfit;
 }
 
-export function modeValueOfMeat(mode: BonusEquipMode): number {
-  if (FREE_MODES.includes(mode)) return 0;
-  if (mode === BonusEquipMode.BARF) return FarmingStrategy.meatDropValue();
-  if (mode === BonusEquipMode.MEAT_TARGET) return targetMeat() / 100;
-  return 0;
-}
-
-export function modeValueOfItem(mode: BonusEquipMode): number {
-  return mode === BonusEquipMode.BARF ? FarmingStrategy.itemDropValue() : 0;
+export function applyDropValues(
+  outfit: Outfit,
+  { meatDropValue, itemDropValue }: OutfitValues,
+  {
+    winWeight = 1,
+    maximumItemDrop,
+  }: { winWeight?: number; maximumItemDrop?: number } = {},
+): void {
+  // Libram sorts objectives, so avoid competing with explicit task weights.
+  if (!outfit.modifier.some((modifier) => /\bmeat drop\b/i.test(modifier))) {
+    outfit.modifier.push(`${meatDropValue * winWeight} Meat Drop`);
+  }
+  if (!outfit.modifier.some((modifier) => /\bitem drop\b/i.test(modifier))) {
+    const cap = maximumItemDrop === undefined ? "" : ` ${maximumItemDrop} Max`;
+    outfit.modifier.push(`${itemDropValue * winWeight} Item Drop${cap}`);
+  }
+  outfit.modifier.push("-tie");
 }
 
 export function bestBjornalike(outfit: Outfit): Item | null {
@@ -202,15 +220,17 @@ function useUPCs(): void {
 
 const stickerSlots = $slots`sticker1, sticker2, sticker3`;
 const UPC = $item`scratch 'n' sniff UPC sticker`;
-export function useUPCsIfNeeded({ familiar }: Outfit): void {
+export function useUPCsIfNeeded(
+  { familiar }: Outfit,
+  { meatDropValue }: OutfitValues,
+): void {
   const currentWeapon =
     25 * (familiar ? findLeprechaunMultiplier(familiar) : 0);
   const targets = globalOptions.ascend
     ? Math.min(20, highMeatMonsterCount() || wanderingCopytargetsRemaining())
     : 20;
 
-  const addedValueOfFullSword =
-    (targets * ((75 - currentWeapon) * targetMeat())) / 100;
+  const addedValueOfFullSword = targets * (75 - currentWeapon) * meatDropValue;
   if (addedValueOfFullSword > 3 * mallPrice(UPC)) {
     const needed =
       3 -
@@ -298,9 +318,9 @@ const getBestPantsAdventures = () =>
       .map((pants) => numericModifier(pants, "Adventures")),
   ));
 
-function cheeseBonus(mode: BonusEquipMode) {
+function cheeseBonus({ valueAtEndOfDay }: GearValuation) {
   if (globalOptions.ascend) return 0;
-  if (mode === BonusEquipMode.MEAT_TARGET) return 0;
+  if (valueAtEndOfDay) return 0;
   if (get("_stinkyCheeseCount") >= 100) return 0;
   if (stash.amountOwned($item`stinky cheese diaper`) === 0) {
     return 0;
@@ -309,7 +329,7 @@ function cheeseBonus(mode: BonusEquipMode) {
   return get("valueOfAdventure") * (10 - getBestPantsAdventures()) * (1 / 100);
 }
 
-export function applyCheeseBonus(outfit: Outfit, mode: BonusEquipMode) {
-  const bonus = cheeseBonus(mode);
+export function applyCheeseBonus(outfit: Outfit, values: GearValuation) {
+  const bonus = cheeseBonus(values);
   if (bonus > 0) outfit.modifier.push(`${bonus.toFixed(2)} stinky cheese`);
 }

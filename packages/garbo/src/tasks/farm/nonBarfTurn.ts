@@ -32,7 +32,7 @@ import {
   undelay,
   withProperty,
 } from "libram";
-import { OutfitSpec, Quest } from "grimoire-kolmafia";
+import { Quest } from "grimoire-kolmafia";
 import { getAvailableUltraRareZones } from "garbo-lib";
 
 import { Macro } from "../../combat";
@@ -40,6 +40,7 @@ import { GarboStrategy } from "../../combatStrategy";
 import { globalOptions } from "../../config";
 import { getBestLuckyAdventure, sober, willDrunkAdventure } from "../../lib";
 import { freeFightOutfit } from "../../outfit/free";
+import { createOutfit } from "../../outfit/lib";
 import { meatTargetOutfit } from "../../outfit/target";
 import { wanderingCopytargetsRemaining } from "../../turns";
 
@@ -55,7 +56,7 @@ import { lavaDogsAccessible, lavaDogsComplete } from "../../resources/doghouse";
 import { luckySourceTasks } from "../../resources/lucky";
 import { yachtzeeQuest } from "../yachtzee";
 import { embezzlerFightTask } from "../embezzler";
-import { EMPTY_CONTEXT, FarmingContext } from "../context";
+import { AdventureContext, EMPTY_CONTEXT, FarmingContext } from "../context";
 
 function dailyDungeon(additionalReady: () => boolean) {
   return {
@@ -83,12 +84,15 @@ function dailyDungeon(additionalReady: () => boolean) {
     adventure: $location`The Daily Dungeon`,
     combat: new GarboStrategy(() => Macro.kill()),
     turns: () => clamp(15 - get("_lastDailyDungeonRoom"), 0, 3),
-    outfit: { equip: $items`candy cane sword cane` },
+    outfit: ({ adventure }: AdventureContext) =>
+      freeFightOutfit(adventure, {
+        equip: $items`ring of Detect Boring Doors`,
+      }),
     spendsTurn: true,
   };
 }
 
-function lavaDogs(additionalReady: () => boolean, baseSpec: OutfitSpec) {
+function lavaDogs(additionalReady: () => boolean) {
   return {
     completed: () => lavaDogsComplete(),
     ready: () =>
@@ -118,17 +122,16 @@ function lavaDogs(additionalReady: () => boolean, baseSpec: OutfitSpec) {
       }
     },
     adventure: $location`The Bubblin' Caldera`,
-    outfit: () => {
+    outfit: ({ adventure }: AdventureContext) => {
+      if (!have($effect`Drenched in Lava`)) {
+        return createOutfit(adventure.location);
+      }
       const avoid = $items`carnivorous potted plant, mutant crown, mutant arm, mutant legs, shield of the Skeleton Lord`;
-      if (!have($effect`Drenched in Lava`)) return baseSpec;
       const weapon = have($item`June cleaver`) ? $item`June cleaver` : [];
       const modifier = ["Muscle"];
       if (!have($item`June cleaver`)) modifier.push(`-7 Monster Level`);
 
-      return freeFightOutfit(
-        { ...baseSpec, modifier, weapon, avoid },
-        $location`The Bubblin' Caldera`,
-      );
+      return freeFightOutfit(adventure, { modifier, weapon, avoid });
     },
     combat: new GarboStrategy<FarmingContext>(() => Macro.kill()),
     turns: () => clamp(7 - $location`The Bubblin' Caldera`.turnsSpent, 0, 7),
@@ -190,12 +193,9 @@ function vampOut(additionalReady: () => boolean) {
       runChoice(-1);
     },
     outfit: () =>
-      freeFightOutfit(
-        {
-          equip: $items`plastic vampire fangs`,
-        },
-        Location.none,
-      ),
+      freeFightOutfit(Location.none, {
+        equip: $items`plastic vampire fangs`,
+      }),
     spendsTurn: true,
     turns: () => 1,
   };
@@ -258,8 +258,8 @@ const NonBarfTurnTasks: AlternateTask<FarmingContext>[] = [
       }
       ChestMimic.differentiate(globalOptions.target);
     },
-    outfit: () =>
-      meatTargetOutfit({ familiar: $familiar`Chest Mimic` }, $location.none),
+    outfit: ({ adventure }) =>
+      meatTargetOutfit(adventure, { familiar: $familiar`Chest Mimic` }),
     combat: new GarboStrategy(() => Macro.meatKill()),
     turns: () =>
       globalOptions.ascend
@@ -308,40 +308,23 @@ const NonBarfTurnTasks: AlternateTask<FarmingContext>[] = [
   },
   {
     name: "Lava Dogs (drunk)",
-    ...lavaDogs(() => willDrunkAdventure(), {
-      offhand: $item`Drunkula's wineglass`,
-    }),
+    ...lavaDogs(() => willDrunkAdventure()),
     sobriety: "drunk",
   },
   {
     name: "Lava Dogs (sober)",
-    ...lavaDogs(() => !willDrunkAdventure(), {}),
+    ...lavaDogs(() => !willDrunkAdventure()),
     sobriety: "sober",
   },
   ...getGarboTasks(yachtzeeQuest), // Use NC forces and adventure to get the Yachtzee NC
   {
     name: "Daily Dungeon (drunk)",
     ...dailyDungeon(() => willDrunkAdventure()),
-    outfit: () =>
-      freeFightOutfit(
-        {
-          offhand: $item`Drunkula's wineglass`,
-          equip: $items`ring of Detect Boring Doors`,
-        },
-        $location`The Daily Dungeon`,
-      ),
     sobriety: "drunk",
   },
   {
     name: "Daily Dungeon (sober)",
     ...dailyDungeon(() => !willDrunkAdventure()),
-    outfit: () =>
-      freeFightOutfit(
-        {
-          equip: $items`ring of Detect Boring Doors`,
-        },
-        $location`The Daily Dungeon`,
-      ),
     sobriety: "sober",
   },
   {
@@ -412,15 +395,7 @@ const NonBarfTurnTasks: AlternateTask<FarmingContext>[] = [
     completed: () => !peridotZone(),
     do: ({ adventure }) => adventure.location,
     outfit: ({ adventure }) =>
-      freeFightOutfit(
-        sober()
-          ? { acc1: $item`Peridot of Peril` }
-          : {
-              acc1: $item`Peridot of Peril`,
-              offhand: $item`Drunkula's wineglass`,
-            },
-        adventure,
-      ),
+      freeFightOutfit(adventure, { acc1: $item`Peridot of Peril` }),
     turns: () => (peridotZone() ? 1 : 0),
     spendsTurn: false,
     combat: new GarboStrategy(() => Macro.kill()),

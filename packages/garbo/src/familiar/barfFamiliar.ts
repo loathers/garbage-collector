@@ -25,8 +25,7 @@ import {
   sum,
 } from "libram";
 import { NumericModifier } from "libram/dist/modifierTypes";
-import { bonusGear } from "../outfit/dropsgear";
-import { expectedItemDropValue, HIGHLIGHT } from "../lib";
+import { HIGHLIGHT } from "../lib";
 import { computeBarfOutfit } from "../outfit/barf";
 import { estimatedGarboTurns } from "../turns";
 import { getAllDrops } from "./dropFamiliars";
@@ -42,7 +41,7 @@ import {
 import { meatFamiliar } from "./meatFamiliar";
 import { garboKnuckleboneValue, garboValue } from "../garboValue";
 import { expectedBarfMonsterRates, FarmingStrategy } from "../farmingStrategy";
-import { BonusEquipMode } from "../outfit/lib";
+import { adventureItemDropValue } from "../outfit/valuation";
 import {
   CachedOutfit,
   familiarModifierWithOutfit,
@@ -86,24 +85,25 @@ function getCachedOutfitValues(fam: Familiar) {
   const current = myFamiliar();
   cliExecute("checkpoint");
   try {
-    computeBarfOutfit(
+    const simulated = computeBarfOutfit(
+      FarmingStrategy.location,
       {
         familiar: fam,
         equip: needsBoot ? $items`das boot` : [],
         avoid: $items`Kramco Sausage-o-Matic™, cursed magnifying glass, protonic accelerator pack, "I Voted!" sticker, li'l pirate costume, bag of many confections, bat wings, toy Cupid bow`,
       },
       true,
-    ).dress();
+    );
+    simulated.dress();
 
     const outfit = familiarOutfitSlots.map((slot) => equippedItem(slot));
-    const bonuses = bonusGear(BonusEquipMode.MEAT_TARGET, { simulate: true });
 
     const values = {
       weight: sum(outfit, (eq: Item) => getModifier("Familiar Weight", eq)),
       meat: sum(outfit, (eq: Item) => getModifier("Meat Drop", eq)),
       item: sum(outfit, (eq: Item) => getModifier("Item Drop", eq)),
       famexp: sum(outfit, (eq: Item) => getModifier("Familiar Experience", eq)),
-      bonus: sum(outfit, (eq: Item) => bonuses.get(eq) ?? 0),
+      bonus: sum(outfit, (eq) => simulated.getBonus(eq)),
     };
     outfitCache.set(cacheKey, values);
     return values;
@@ -227,10 +227,7 @@ export function shouldTargetAngryTourists(): boolean {
   // Evaluate the prospective sniff explicitly, so the current sniff cannot
   // determine whether the familiar that benefits from changing it is worthwhile.
   const monsterRates = expectedBarfMonsterRates($monster`angry tourist`);
-  const itemDropValue = sum(
-    [...monsterRates.entries()],
-    ([monster, rate]) => rate * expectedItemDropValue(monster),
-  );
+  const itemDropValue = adventureItemDropValue(monsterRates);
   const familiars = menu(
     { target: monsterRates, location: $location`Barf Mountain` },
     { mode: "barf", cupidBowValues: new Map() },

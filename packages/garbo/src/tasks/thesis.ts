@@ -73,8 +73,8 @@ export const ThesisTask = {
   completed: () => get("_thesisDelivered"),
   outfit: () =>
     freeFightOutfit(
-      { modifier: ["100 Muscle"], familiar: $familiar`Pocket Professor` },
       molemanReady() ? $monster`Moleman` : thesisPlan().location,
+      { modifier: ["100 Muscle"], familiar: $familiar`Pocket Professor` },
     ),
   prepare: () => {
     const { location, muscle } = thesisPlan();

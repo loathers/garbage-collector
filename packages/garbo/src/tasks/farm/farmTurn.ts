@@ -75,10 +75,7 @@ export function FarmTurnQuest(): Quest<
     tasks: [
       {
         name: "Parachute",
-        adventure: () => ({
-          target: FarmingStrategy.primaryMonster(),
-          location: FarmingStrategy.location,
-        }),
+        adventure: () => FarmingStrategy.primaryMonster(),
         ready: () =>
           CrepeParachute.have() &&
           shouldCheckParachute() &&
@@ -87,7 +84,8 @@ export function FarmTurnQuest(): Quest<
         completed: () =>
           have($effect`Everything looks Beige`) || myAdventures() === 0,
         prepare: () => tuneSnapper("barf"),
-        outfit: (context) => barfOutfit(FarmingStrategy.outfit(context)),
+        outfit: (context) =>
+          barfOutfit(context.adventure, FarmingStrategy.outfit(context)),
         do: () => CrepeParachute.fight(FarmingStrategy.primaryMonster()),
         combat: FarmingStrategy.strategy(),
         post: () => {
@@ -101,7 +99,8 @@ export function FarmTurnQuest(): Quest<
         name: "Farm",
         completed: () => myAdventures() === 0,
         prepare: farmPrepare,
-        outfit: (context) => barfOutfit(FarmingStrategy.outfit(context)),
+        outfit: (context) =>
+          barfOutfit(context.adventure, FarmingStrategy.outfit(context)),
         adventure: FarmingStrategy.location,
         combat: FarmingStrategy.strategy(),
         post: () => {

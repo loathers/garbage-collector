@@ -138,6 +138,7 @@ function sealsAvailable(): number {
 
 const tearawayPantsFreeFightOutfit = ({ adventure }: AdventureContext) =>
   freeFightOutfit(
+    adventure,
     {
       bonuses: new Map<Item, number>([
         [
@@ -146,7 +147,6 @@ const tearawayPantsFreeFightOutfit = ({ adventure }: AdventureContext) =>
         ],
       ]),
     },
-    adventure,
     { familiarOptions: { canChooseMacro: false, allowAttackFamiliars: false } },
   );
 
@@ -293,7 +293,7 @@ const GRIMACIA_TASK = {
       spec.equip?.push(bestPickpocketItem);
     }
 
-    return freeFightOutfit(spec, adventure, {
+    return freeFightOutfit(adventure, spec, {
       familiarOptions: { canChooseMacro: false },
     });
   },
@@ -321,10 +321,10 @@ const FreeFightTasks = [
     },
     outfit: ({ adventure }: AdventureContext) =>
       freeFightOutfit(
+        adventure,
         have($familiar`Robortender`)
           ? { familiar: $familiar`Robortender` }
           : {},
-        adventure,
         { combatCount: remainingLocketFights() },
       ),
     tentacle: true,
@@ -491,12 +491,16 @@ const FreeFightTasks = [
     completed: () => get("_glarkCableUses") >= 5,
     adventure: $location`The Red Zeppelin`,
     outfit: ({ adventure }: AdventureContext) =>
-      freeFightOutfit({}, adventure, {
-        familiarOptions: {
-          canChooseMacro: false,
-          allowAttackFamiliars: false,
+      freeFightOutfit(
+        adventure,
+        {},
+        {
+          familiarOptions: {
+            canChooseMacro: false,
+            allowAttackFamiliars: false,
+          },
         },
-      }),
+      ),
     acquire: [{ item: $item`glark cable` }],
     combatCount: () => clamp(5 - get("_glarkCableUses"), 0, 5),
     combat: new GarboStrategy(() =>
@@ -527,7 +531,7 @@ const FreeFightTasks = [
       get("cursedMagnifyingGlassCount") >= 13,
     completed: () => get("_voidFreeFights") >= 5,
     outfit: ({ adventure }: AdventureContext) =>
-      freeFightOutfit({ equip: $items`cursed magnifying glass` }, adventure),
+      freeFightOutfit(adventure, { equip: $items`cursed magnifying glass` }),
     tentacle: false,
     combatCount: () => Math.max(0, 5 - get("_voidFreeFights")),
   }),
@@ -545,14 +549,11 @@ const FreeFightTasks = [
         : Macro.basicCombat(),
     ),
     outfit: ({ adventure }: AdventureContext) =>
-      freeFightOutfit(
-        {
-          back: have($item`protonic accelerator pack`)
-            ? $item`protonic accelerator pack`
-            : [],
-        },
-        adventure,
-      ),
+      freeFightOutfit(adventure, {
+        back: have($item`protonic accelerator pack`)
+          ? $item`protonic accelerator pack`
+          : [],
+      }),
     tentacle: true,
   }),
   freeFightTask({
@@ -563,7 +564,7 @@ const FreeFightTasks = [
     completed: () => !kramcoGuaranteed(),
     do: ({ adventure }) => adventure.location,
     outfit: ({ adventure }: AdventureContext) =>
-      freeFightOutfit({ offhand: $item`Kramco Sausage-o-Matic™` }, adventure),
+      freeFightOutfit(adventure, { offhand: $item`Kramco Sausage-o-Matic™` }),
     choices: ({ adventure }) => adventure.choices,
     combat: new GarboStrategy(() => Macro.basicCombat()),
     combatCount: () => clamp(1 - get("_sausageFights"), 0, 1),
@@ -706,6 +707,7 @@ const FreeFightTasks = [
         : [],
     outfit: ({ adventure }: AdventureContext) =>
       freeFightOutfit(
+        adventure,
         {
           bonuses: new Map<Item, number>(
             $items`eldritch hat, eldritch pants, eldritch hammer`.map(
@@ -716,7 +718,6 @@ const FreeFightTasks = [
             ),
           ),
         },
-        adventure,
         { familiarOptions: { canChooseMacro: false } },
       ),
     combat: new GarboStrategy(() =>
@@ -779,6 +780,7 @@ const FreeFightTasks = [
     ),
     outfit: ({ adventure }: AdventureContext) =>
       freeFightOutfit(
+        adventure,
         {
           back: $items`unwrapped knock-off retro superhero cape`,
           modes: { retrocape: ["robot", "kiss"] },
@@ -788,7 +790,6 @@ const FreeFightTasks = [
               ? "-7 Monster Level"
               : "-Monster Level", // Above 50 ML, monsters resist stuns.
         },
-        adventure,
         {
           familiarOptions: {
             canChooseMacro: false,
@@ -856,11 +857,11 @@ const FreeFightTasks = [
     ),
     outfit: ({ adventure }: AdventureContext) =>
       freeFightOutfit(
+        adventure,
         {
           modifier: ["1000 mainstat"],
           avoid: $items`mutant crown, mutant arm, mutant legs, shield of the Skeleton Lord`,
         },
-        adventure,
         { familiarOptions: { canChooseMacro: false } },
       ),
     prepare: () => {
@@ -910,7 +911,7 @@ const FreeFightTasks = [
         clubs.find((i) => weaponHands(i) === 2) ??
         $item`seal-clubbing club`;
       retrieveItem(club);
-      return freeFightOutfit({ weapon: club }, adventure);
+      return freeFightOutfit(adventure, { weapon: club });
     },
     combat: new GarboStrategy(() =>
       Macro.startCombat()
@@ -936,9 +937,13 @@ const FreeFightTasks = [
     completed: () => get("_brickoFights") >= 10,
     do: () => use($item`BRICKO ooze`),
     outfit: ({ adventure }: AdventureContext) =>
-      freeFightOutfit({}, adventure, {
-        familiarOptions: { canChooseMacro: false },
-      }),
+      freeFightOutfit(
+        adventure,
+        {},
+        {
+          familiarOptions: { canChooseMacro: false },
+        },
+      ),
     combat: new GarboStrategy(() => Macro.basicCombat()),
     combatCount: () => clamp(10 - get("_brickoFights"), 0, 10),
     tentacle: false,
@@ -959,19 +964,16 @@ const FreeFightTasks = [
     },
     choices: () => ({ 1310: !have($item`God Lobster's Crown`) ? 1 : 2 }), // god lob equipment, then stats
     outfit: ({ adventure }: AdventureContext) =>
-      freeFightOutfit(
-        {
-          familiar: $familiar`God Lobster`,
-          bonuses: new Map<Item, number>([
-            [$item`God Lobster's Scepter`, 1000],
-            [$item`God Lobster's Ring`, 2000],
-            [$item`God Lobster's Rod`, 3000],
-            [$item`God Lobster's Robe`, 4000],
-            [$item`God Lobster's Crown`, 5000],
-          ]),
-        },
-        adventure,
-      ),
+      freeFightOutfit(adventure, {
+        familiar: $familiar`God Lobster`,
+        bonuses: new Map<Item, number>([
+          [$item`God Lobster's Scepter`, 1000],
+          [$item`God Lobster's Ring`, 2000],
+          [$item`God Lobster's Rod`, 3000],
+          [$item`God Lobster's Robe`, 4000],
+          [$item`God Lobster's Crown`, 5000],
+        ]),
+      }),
     combatCount: () => clamp(3 - get("_godLobsterFights"), 0, 3),
     tentacle: false,
   }),
@@ -1069,14 +1071,11 @@ const FreeFightTasks = [
         .basicCombat(),
     ),
     outfit: ({ adventure }: AdventureContext) =>
-      freeFightOutfit(
-        {
-          familiar: have($familiar`Machine Elf`)
-            ? $familiar`Machine Elf`
-            : $familiar`Comma Chameleon`,
-        },
-        adventure,
-      ),
+      freeFightOutfit(adventure, {
+        familiar: have($familiar`Machine Elf`)
+          ? $familiar`Machine Elf`
+          : $familiar`Comma Chameleon`,
+      }),
     tentacle: false, // Marked like this as 2 DMT fights get overriden by tentacles (could add +1 combat)
     combatCount: () => clamp(5 - get("_machineTunnelsAdv"), 0, 5),
   }),
@@ -1118,26 +1117,23 @@ const FreeFightTasks = [
       Macro.tryHaveSkill($skill`Feel Pride`).basicCombat(),
     ),
     outfit: ({ adventure }: AdventureContext) =>
-      freeFightOutfit(
-        {
-          modifier:
-            get("_questPartyFairQuest") === "trash"
-              ? ["100 Item Drop"]
-              : get("_questPartyFairQuest") === "dj"
-                ? ["100 Meat Drop"]
-                : [],
-          equip: get("_partyHard")
-            ? $items`PARTY HARD T-shirt`
-            : have($item`January's Garbage Tote`) &&
-                (!have($item`broken champagne bottle`) ||
-                  get("garbageChampagneCharge") === 0) &&
-                (!have($item`deceased crimbo tree`) ||
-                  get("garbageTreeCharge") === 0)
-              ? $items`makeshift garbage shirt`
+      freeFightOutfit(adventure, {
+        modifier:
+          get("_questPartyFairQuest") === "trash"
+            ? ["100 Item Drop"]
+            : get("_questPartyFairQuest") === "dj"
+              ? ["100 Meat Drop"]
               : [],
-        },
-        adventure,
-      ),
+        equip: get("_partyHard")
+          ? $items`PARTY HARD T-shirt`
+          : have($item`January's Garbage Tote`) &&
+              (!have($item`broken champagne bottle`) ||
+                get("garbageChampagneCharge") === 0) &&
+              (!have($item`deceased crimbo tree`) ||
+                get("garbageTreeCharge") === 0)
+            ? $items`makeshift garbage shirt`
+            : [],
+      }),
     tentacle: true,
     combatCount: remainingPartyFights,
   }),
@@ -1161,9 +1157,13 @@ const FreeFightTasks = [
       have($item`li'l ninja costume`) || get("_firedJokestersGun"),
     adventure: $location`Lair of the Ninja Snowmen`,
     outfit: ({ adventure }: AdventureContext) =>
-      freeFightOutfit({ equip: $items`The Jokester's gun` }, adventure, {
-        familiarOptions: { canChooseMacro: false },
-      }),
+      freeFightOutfit(
+        adventure,
+        { equip: $items`The Jokester's gun` },
+        {
+          familiarOptions: { canChooseMacro: false },
+        },
+      ),
     combat: new GarboStrategy(() =>
       Macro.skill($skill`Fire the Jokester's Gun`).abort(),
     ),
@@ -1188,9 +1188,13 @@ const FreeFightTasks = [
     do: () =>
       tryMapMonster($location`The Haiku Dungeon`, $monster`amateur ninja`),
     outfit: ({ adventure }: AdventureContext) =>
-      freeFightOutfit({ equip: $items`The Jokester's gun` }, adventure, {
-        familiarOptions: { canChooseMacro: false },
-      }),
+      freeFightOutfit(
+        adventure,
+        { equip: $items`The Jokester's gun` },
+        {
+          familiarOptions: { canChooseMacro: false },
+        },
+      ),
     combat: new GarboStrategy(() =>
       Macro.skill($skill`Fire the Jokester's Gun`).abort(),
     ),
@@ -1208,17 +1212,14 @@ const FreeFightTasks = [
     tentacle: false,
     choices: { 1545: 1 }, // Take damage, get 0's
     outfit: ({ adventure }: AdventureContext) =>
-      freeFightOutfit(
-        {
-          bonuses: new Map<Item, number>([
-            [$item`familiar-in-the-middle wrapper`, garboValue($item`1`)],
-            [$item`retro floppy disk`, garboValue($item`1`)],
-            [$item`visual packet sniffer`, garboValue($item`1`) / 4], // unspaded droprate
-          ]),
-          shirt: $item`zero-trust tanktop`,
-        },
-        adventure,
-      ),
+      freeFightOutfit(adventure, {
+        bonuses: new Map<Item, number>([
+          [$item`familiar-in-the-middle wrapper`, garboValue($item`1`)],
+          [$item`retro floppy disk`, garboValue($item`1`)],
+          [$item`visual packet sniffer`, garboValue($item`1`) / 4], // unspaded droprate
+        ]),
+        shirt: $item`zero-trust tanktop`,
+      }),
     combat: new GarboStrategy(() =>
       Macro.if_(
         $monsters`firewall, ICE barrier, corruption quarantine, parental controls, null container, zombie process, botfly, network worm, ICE man, rat (remote access trojan)`,
@@ -1321,8 +1322,7 @@ export function mappingRecoveryQuest(): Quest<
             $location`The Haunted Kitchen`,
             $monster`possessed silverware drawer`,
           ),
-        outfit: ({ adventure }: AdventureContext) =>
-          freeFightOutfit({}, adventure),
+        outfit: ({ adventure }: AdventureContext) => freeFightOutfit(adventure),
         combat: new GarboStrategy(() => Macro.basicCombat()),
         spendsTurn: true,
         // Stop a stuck mapping flag from repeatedly spending adventures on recovery.

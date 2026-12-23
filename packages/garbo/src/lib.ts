@@ -155,9 +155,9 @@ export const songboomMeat = () =>
 // all tourists have a basemeat of 250
 export const targetMeat = () => meatDrop(globalOptions.target) + songboomMeat();
 export const basePointerRingMeat = () => 500;
-export const targetPointerRingMeat = () => {
-  if (globalOptions.target.attributes.includes("FREE")) return 0;
-  const meat = targetMeat();
+export const pointerRingMeat = (monster: Monster) => {
+  if (isFree(monster)) return 0;
+  const meat = meatDrop(monster) + songboomMeat();
   if (meat >= 500) {
     return 700;
   } else if (meat >= 100) {

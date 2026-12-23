@@ -1,5 +1,8 @@
 import { Familiar, Item } from "kolmafia";
+import { Outfit } from "grimoire-kolmafia";
 import {
+  $item,
+  $items,
   CrownOfThrones,
   findFairyMultiplier,
   findLeprechaunMultiplier,
@@ -7,12 +10,10 @@ import {
   sumNumbers,
 } from "libram";
 import { garboAverageValue, garboValue } from "../garboValue";
-import {
-  BonusEquipMode,
-  LIMITED_DROP_MODES,
-  modeValueOfItem,
-  modeValueOfMeat,
-} from "./lib";
+import { bestBjornalike, GearValuation, valueLimitedDrops } from "./lib";
+import { CombatOutcomes, combatOutcomeWeight } from "../lib";
+
+type BjornChoice = { familiar: Familiar; value: number };
 
 function dropsValueFunction(drops: Item[] | Map<Item, number>): number {
   return Array.isArray(drops)
@@ -24,20 +25,26 @@ function dropsValueFunction(drops: Item[] | Map<Item, number>): number {
 }
 
 export function chooseBjorn(
-  mode: BonusEquipMode,
   familiar: Familiar,
-  sim = false,
-): { familiar: Familiar; value: number } {
+  values: GearValuation,
+  {
+    simulate = false,
+    outcomes = "win",
+  }: {
+    simulate?: boolean;
+    outcomes?: CombatOutcomes;
+  } = {},
+): BjornChoice {
   const leprechaunMultiplier = findLeprechaunMultiplier(familiar);
   const fairyMultiplier = findFairyMultiplier(familiar);
-  const ignoreLimitedDrops = sim || !LIMITED_DROP_MODES.includes(mode);
-  const meatValue = modeValueOfMeat(mode);
-  const itemValue = modeValueOfItem(mode);
+  const ignoreLimitedDrops = simulate || !valueLimitedDrops(values);
+  const { meatDropValue, itemDropValue } = values;
   const [weightCoefficient, meatCoefficient, itemCoefficient] = [
-    meatValue * (2 * leprechaunMultiplier + Math.sqrt(leprechaunMultiplier)) +
-      itemValue * (fairyMultiplier + Math.sqrt(fairyMultiplier) / 2),
-    meatValue,
-    itemValue,
+    meatDropValue *
+      (2 * leprechaunMultiplier + Math.sqrt(leprechaunMultiplier)) +
+      itemDropValue * (fairyMultiplier + Math.sqrt(fairyMultiplier) / 2),
+    meatDropValue,
+    itemDropValue,
   ].map((value) => Math.round(value * 1000) / 1000);
   const modifierValueFunction = CrownOfThrones.createModifierValueFunction(
     ["Familiar Weight", "Meat Drop", "Item Drop"],
@@ -71,11 +78,33 @@ export function chooseBjorn(
 
   return {
     familiar: result.familiar,
-    value: CrownOfThrones.valueRider(
-      result,
-      modifierValueFunction,
-      dropsValueFunction,
-      ignoreLimitedDrops,
-    ),
+    value:
+      combatOutcomeWeight(outcomes, ["win"]) *
+      CrownOfThrones.valueRider(
+        result,
+        modifierValueFunction,
+        dropsValueFunction,
+        ignoreLimitedDrops,
+      ),
   };
+}
+
+export function applyBjorn(
+  outfit: Outfit,
+  choice: BjornChoice,
+  {
+    bjornalike = bestBjornalike(outfit),
+    forceEquip = false,
+  }: { bjornalike?: Item | null; forceEquip?: boolean } = {},
+): void {
+  if (!bjornalike) return;
+  outfit.setBonus(bjornalike, choice.value);
+  if (forceEquip) outfit.equip(bjornalike);
+  outfit.avoid.push(
+    ...$items`Buddy Bjorn, Crown of Thrones`.filter(
+      (item) => item !== bjornalike,
+    ),
+  );
+  if (bjornalike === $item`Buddy Bjorn`) outfit.bjornify(choice.familiar);
+  else outfit.enthrone(choice.familiar);
 }

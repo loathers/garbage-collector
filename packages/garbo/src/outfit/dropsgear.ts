@@ -10,7 +10,9 @@ import {
   Modifier,
   myFullness,
   myFury,
+  Slot,
   stringModifier,
+  toSlot,
   totalTurnsPlayed,
 } from "kolmafia";
 import {
@@ -40,11 +42,12 @@ import { globalOptions } from "../config";
 import { cheapestItem } from "../diet";
 import {
   bestJuneCleaverOption,
+  CombatOutcomes,
   felizValue,
   juneCleaverChoiceValues,
   maxPassiveDamage,
   monsterManuelAvailable,
-  targetPointerRingMeat,
+  pointerRingMeat,
   valueJuneCleaverOption,
 } from "../lib";
 import {
@@ -57,18 +60,11 @@ import { getCupidBowValues } from "../familiar/toyCupidBowValue";
 import { AdventureArgument } from "../garboWanderer";
 import { FarmingStrategy } from "../farmingStrategy";
 import { maximumPinataCasts } from "../resources/yachtzee";
-import {
-  BonusEquipMode,
-  BonusGear,
-  BonusGearSelection,
-  bonusGearValues,
-  FREE_MODES,
-  LIMITED_DROP_MODES,
-  modeValueOfMeat,
-} from "./lib";
+import { BonusGear, GearValuation, valueLimitedDrops } from "./lib";
 
 const mafiaThumbRing = new BonusGear($item`mafia thumb ring`, {
-  modes: [BonusEquipMode.MEAT_TARGET, BonusEquipMode.BARF],
+  outcomes: ["win", "run"],
+  requiresTurn: true,
   value: () => (1 / 0.96 - 1) * get("valueOfAdventure"),
 });
 
@@ -98,10 +94,10 @@ export function luckyGoldRingDropValues(
 }
 
 const luckyGoldRing = new BonusGear($item`lucky gold ring`, {
-  modes: [...LIMITED_DROP_MODES, BonusEquipMode.MEAT_TARGET],
-  value: (mode) => {
+  available: ({ avoidTrackedDrops }) => !avoidTrackedDrops,
+  value: ({ valueAtEndOfDay }) => {
     const dropValues = luckyGoldRingDropValues(
-      !(mode === BonusEquipMode.MEAT_TARGET && !globalOptions.nobarf), // Save the two daily Volcoinos for lower-Meat fights unless nobarf
+      !valueAtEndOfDay || globalOptions.nobarf, // Save the two daily Volcoinos for lower-Meat fights unless nobarf
       itemAmount($item`Freddy Kruegerand`) > 0,
     );
 
@@ -140,8 +136,8 @@ const mrScreegesSpectacles = new BonusGear($item`Mr. Screege's spectacles`, {
 
 const cinchoDeMayo = new BonusGear($item`Cincho de Mayo`, {
   outcomes: ["win", "run"],
-  modes: LIMITED_DROP_MODES,
-  available: () =>
+  available: (values) =>
+    valueLimitedDrops(values) &&
     CinchoDeMayo.currentCinch() !== 0 &&
     // Manuel and passive damage estimates keep stasis from killing the monster.
     monsterManuelAvailable() &&
@@ -178,16 +174,15 @@ function calculateLaughingStockBonus(alwaysUseHorizon: boolean) {
 }
 
 const portableLaughingStock = new BonusGear($item`Portable Laughing Stock`, {
-  modes: [...LIMITED_DROP_MODES, BonusEquipMode.MEAT_TARGET],
-  value: (mode) =>
-    calculateLaughingStockBonus(mode !== BonusEquipMode.MEAT_TARGET),
+  available: ({ avoidTrackedDrops }) => !avoidTrackedDrops,
+  value: ({ valueAtEndOfDay }) => calculateLaughingStockBonus(!valueAtEndOfDay),
 });
 
 const pantsgivingBonuses = new Map<number, number>();
 const pantsgiving = new BonusGear($item`Pantsgiving`, {
   outcomes: ["win", "run"],
   circumstantial: true,
-  modes: LIMITED_DROP_MODES,
+  available: valueLimitedDrops,
   value: () => {
     const count = get("_pantsgivingCount");
     const turnArray = [5, 50, 500, 5000];
@@ -229,7 +224,7 @@ const pantsgiving = new BonusGear($item`Pantsgiving`, {
 const sweatpants = new BonusGear($item`designer sweatpants`, {
   outcomes: ["win", "run"],
   circumstantial: true,
-  modes: [...FREE_MODES, BonusEquipMode.BARF],
+  available: ({ valueAtEndOfDay }) => !valueAtEndOfDay,
   value: () => {
     const needSweat =
       (!globalOptions.ascend &&
@@ -274,22 +269,22 @@ const bagOfManyConfections = new BonusGear($item`bag of many confections`, {
 
 const snowSuit = new BonusGear($item`Snow Suit`, {
   circumstantial: true,
-  modes: LIMITED_DROP_MODES,
-  available: () => get("_carrotNoseDrops") < 3,
+  available: (values) =>
+    valueLimitedDrops(values) && get("_carrotNoseDrops") < 3,
   value: () => garboValue($item`carrot nose`) / 10,
 });
 
 const mayflowerBouquet = new BonusGear($item`Mayflower bouquet`, {
   circumstantial: true,
-  modes: LIMITED_DROP_MODES,
-  value: (mode) => {
+  available: valueLimitedDrops,
+  value: ({ meatDropValue }) => {
     // +40% meat drop 12.5% of the time (effectively 5%)
     // Drops flowers 50% of the time, wiki says 5-10 a day.
     // Theorized that flower drop rate drops off but no info on wiki.
     // During testing I got 4 drops then the 5th took like 40 more adventures
     // so let's just assume rate drops by 11% with a min of 1% ¯\_(ツ)_/¯
 
-    const sporadicMeatBonus = (40 * 0.125 * modeValueOfMeat(mode)) / 100;
+    const sporadicMeatBonus = 40 * 0.125 * meatDropValue;
     const averageFlowerValue =
       garboAverageValue(
         ...$items`tin magnolia, upsy daisy, lesser grodulated violet, half-orchid, begpwnia`,
@@ -300,20 +295,26 @@ const mayflowerBouquet = new BonusGear($item`Mayflower bouquet`, {
   },
 });
 
-export const magnifyingGlass = new BonusGear($item`cursed magnifying glass`, {
+const magnifyingGlass = new BonusGear($item`cursed magnifying glass`, {
   circumstantial: true,
-  available: () =>
-    get("_voidFreeFights") < 5 && get("cursedMagnifyingGlassCount") < 13,
+  requiresTurn: true,
+  available: (values) =>
+    valueLimitedDrops(values) &&
+    get("_voidFreeFights") < 5 &&
+    get("cursedMagnifyingGlassCount") < 13,
   value: () => globalOptions.prefs.valueOfFreeFight / 13,
 });
 
+export function canForceCritWithoutGear(): boolean {
+  return (
+    (have($skill`Furious Wallop`) && myFury() > 0) ||
+    have($skill`Head in the Game`)
+  );
+}
+
 const bindlestocking = new BonusGear($item`bindlestocking`, {
   outcomes: ["win", "run"],
-  modes: [BonusEquipMode.BARF],
-  available: () =>
-    // A guaranteed critical hit must leave the weapon and off-hand slots free.
-    (have($skill`Furious Wallop`) && myFury() > 0) ||
-    have($skill`Head in the Game`),
+  available: canForceCritWithoutGear,
   value: () => {
     // TODO: Confirm drop rates with excavator https://excavator.loathers.net/projects/bindlestocking
     // The only valuable items are fancy chocolate or jawbruiser which probably appear ~1% of the time
@@ -337,17 +338,16 @@ const bindlestocking = new BonusGear($item`bindlestocking`, {
   },
 });
 
-const simpleTargetCrits = new BonusGear($item`mafia pointer finger ring`, {
-  modes: [BonusEquipMode.MEAT_TARGET],
-  available: () =>
-    ((have($skill`Furious Wallop`) && myFury() > 0) ||
-      have($skill`Head in the Game`)) &&
-    !globalOptions.target.attributes.includes("FREE"),
-  value: () => targetPointerRingMeat(),
+const mafiaPointerFingerRing = new BonusGear($item`mafia pointer finger ring`, {
+  available: canForceCritWithoutGear,
+  value: ({ monsters }) =>
+    sum(
+      [...monsters],
+      ([monster, weight]) => weight * pointerRingMeat(monster),
+    ),
 });
 
 const batWings = new BonusGear($item`bat wings`, {
-  modes: [BonusEquipMode.BARF],
   available: () => BatWings.flapChance() !== 0,
   value: () => BatWings.flapChance() * get("valueOfAdventure"),
 });
@@ -380,7 +380,6 @@ const mobius = new BonusGear($item`Möbius ring`, {
   // and the later cooldowns are not fully known for a long-term average.
   circumstantial: true,
   requireOwned: false,
-  modes: [BonusEquipMode.BARF],
   value: () =>
     totalTurnsPlayed() - get("_lastMobiusStripTurn", 0) >
     encounterMap[get("_mobiusStripEncounters", 0)] - 3
@@ -415,7 +414,7 @@ let juneCleaverEV: number | null = null;
 const juneCleaver = new BonusGear($item`June cleaver`, {
   outcomes: ["win", "run"],
   circumstantial: true,
-  value: (mode) => {
+  value: ({ valueAtEndOfDay }) => {
     const estimatedJuneCleaverTurns =
       remainingUserTurns() + estimatedGarboTurns();
     const fightsLeft = get("_juneCleaverFightsLeft");
@@ -457,8 +456,7 @@ const juneCleaver = new BonusGear($item`June cleaver`, {
       expectedValue = sumNumbers(encounterValues) / cleaverEncountersLeft;
     }
 
-    const interval =
-      mode === BonusEquipMode.MEAT_TARGET ? 30 : JuneCleaver.getInterval();
+    const interval = valueAtEndOfDay ? 30 : JuneCleaver.getInterval();
     return expectedValue / interval;
   },
 });
@@ -469,8 +467,8 @@ const rakes = $items`rake, tiny rake`.map(
       outcomes: ["win", "run"],
       circumstantial: true,
       requireOwned: false,
-      modes: [...FREE_MODES, BonusEquipMode.BARF],
-      available: () => BurningLeaves.have(),
+      available: ({ valueAtEndOfDay }) =>
+        !valueAtEndOfDay && BurningLeaves.have(),
       value: () => garboValue($item`inflammable leaf`) * 1.5,
     }),
 );
@@ -478,8 +476,8 @@ const rakes = $items`rake, tiny rake`.map(
 const aviatorGoggles = new BonusGear($item`aviator goggles`, {
   circumstantial: true,
   requireOwned: false,
-  modes: [...FREE_MODES, BonusEquipMode.BARF],
-  available: () => have($familiar`Mini Kiwi`),
+  available: ({ valueAtEndOfDay }) =>
+    !valueAtEndOfDay && have($familiar`Mini Kiwi`),
   value: () => garboValue($item`mini kiwi`) * 0.25,
 });
 
@@ -488,8 +486,8 @@ const skeletonCane = new BonusGear(
   {
     circumstantial: true,
     requireOwned: false,
-    modes: [...FREE_MODES, BonusEquipMode.BARF],
-    available: () =>
+    available: ({ valueAtEndOfDay }) =>
+      !valueAtEndOfDay &&
       have($familiar`Skeleton of Crimbo Past`) &&
       get("_knuckleboneDrops") < 100,
     value: () => garboKnuckleboneValue() * 0.1,
@@ -502,7 +500,7 @@ const stickerWeapons =
       new BonusGear(item, {
         outcomes: ["win", "run"],
         requireOwned: false,
-        modes: [...FREE_MODES, BonusEquipMode.BARF],
+        available: ({ valueAtEndOfDay }) => !valueAtEndOfDay,
         value: () => {
           // Charge sticker consumption outside meat targets, where they are most valuable.
           return -sum(
@@ -554,7 +552,7 @@ const sneegleebs = $items`KoL Con 13 snowglobe, can of mixed everything`.map(
 
 export function toyCupidBow(
   outfit: Outfit,
-  adventure: AdventureArgument = FarmingStrategy.location,
+  adventure: AdventureArgument,
 ): Map<Item, number> {
   const { familiar } = outfit;
   if (!familiar || !ToyCupidBow.have()) return new Map();
@@ -581,7 +579,7 @@ const CUP_OF_THIRTEENS_DROPS = POSSIBLE_SNEEGLEEB_DROPS.filter(
 let cupOfThirteensBonus: [string, number] | undefined;
 
 const cupOfThirteens = new BonusGear($item`Cup of 13s`, {
-  modes: LIMITED_DROP_MODES,
+  available: valueLimitedDrops,
   value: () => {
     const dropsToday = get("_cupOf13sDrops");
 
@@ -609,44 +607,57 @@ const cupOfThirteens = new BonusGear($item`Cup of 13s`, {
   },
 });
 
-const BONUS_GEAR: readonly BonusGear[] = [
-  mafiaThumbRing,
-  luckyGoldRing,
-  mrCheengsSpectacles,
-  portableLaughingStock,
-  mrScreegesSpectacles,
-  cinchoDeMayo,
-  pantogramPants,
-  bagOfManyConfections,
-  ...stickerWeapons,
-  powerGlove,
-  ...sneegleebs,
-  bindlestocking,
-  simpleTargetCrits,
-  batWings,
-  cupOfThirteens,
-  mobius,
-  pantsgiving,
-  sweatpants,
-  shavingBonus,
-  snowSuit,
-  mayflowerBouquet,
-  magnifyingGlass,
-  juneCleaver,
-  ...rakes,
-  aviatorGoggles,
-  skeletonCane,
-];
+export const bonusGearSets = {
+  common: [
+    mafiaThumbRing,
+    luckyGoldRing,
+    mrCheengsSpectacles,
+    portableLaughingStock,
+    mrScreegesSpectacles,
+    cinchoDeMayo,
+    pantogramPants,
+    bagOfManyConfections,
+    ...stickerWeapons,
+    powerGlove,
+    ...sneegleebs,
+    cupOfThirteens,
+    pantsgiving,
+    sweatpants,
+    shavingBonus,
+    snowSuit,
+    mayflowerBouquet,
+    magnifyingGlass,
+    juneCleaver,
+    ...rakes,
+    aviatorGoggles,
+    skeletonCane,
+  ],
+  farming: [bindlestocking, batWings, mobius],
+  meatTarget: [mafiaPointerFingerRing],
+} as const;
+
+type BonusGearSelection = {
+  extraBonusGear?: readonly BonusGear[];
+  simulate?: boolean;
+  slot?: Slot;
+  outcomes?: CombatOutcomes;
+};
 
 export function bonusGear(
-  mode: BonusEquipMode,
-  options: BonusGearSelection = {},
+  values: GearValuation,
+  { extraBonusGear = [], simulate, slot, outcomes }: BonusGearSelection = {},
 ): Map<Item, number> {
-  // Ordinary free fights do not charge the glass. Pygmies use its instance
-  // directly because bowls of scorpions are an exception.
-  const gear = BONUS_GEAR.filter(
-    (bonusGear) =>
-      bonusGear !== magnifyingGlass || mode === BonusEquipMode.BARF,
+  return new Map(
+    [...bonusGearSets.common, ...extraBonusGear]
+      .filter(
+        (gear) =>
+          (!simulate || !gear.circumstantial) &&
+          (!slot || toSlot(gear.item) === slot),
+      )
+      .flatMap((gear) => {
+        const value = gear.value(values, outcomes);
+        // An explicit zero or negative bonus still matters to the outfit.
+        return value === null ? [] : [[gear.item, value] as const];
+      }),
   );
-  return bonusGearValues(gear, mode, options);
 }

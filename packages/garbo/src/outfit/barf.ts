@@ -1,21 +1,18 @@
 import { Outfit, OutfitSpec } from "grimoire-kolmafia";
+import { underwater } from "garbo-lib";
 import {
   cliExecute,
   Familiar,
   Item,
   myClass,
-  myFury,
   retrieveItem,
-  setLocation,
   toSlot,
   totalTurnsPlayed,
 } from "kolmafia";
 import {
   $class,
-  $familiar,
   $item,
   $items,
-  $skill,
   $slot,
   Delayed,
   get,
@@ -24,22 +21,19 @@ import {
   undelay,
 } from "libram";
 import { barfFamiliar } from "../familiar/barfFamiliar";
-import { sober } from "../lib";
-import { chooseBjorn } from "./bjorn";
-import { bonusGear, toyCupidBow } from "./dropsgear";
+import { applyBjorn, chooseBjorn } from "./bjorn";
 import {
-  applyCheeseBonus,
-  bestBjornalike,
-  BonusEquipMode,
-  cleaverCheck,
-  modeValueOfItem,
-  modeValueOfMeat,
-  validateGarbageFoldable,
-} from "./lib";
+  bonusGear,
+  bonusGearSets,
+  canForceCritWithoutGear,
+  toyCupidBow,
+} from "./dropsgear";
+import { applyCheeseBonus, applyDropValues, createOutfit } from "./lib";
+import { adventureValues } from "./valuation";
 import { trackMarginalTurnExtraValue } from "../session";
-import { FarmingStrategy } from "../farmingStrategy";
+import { AdventureArgument, toAdventure } from "../garboWanderer";
 import { specialFamiliarOutfits } from "../familiar/specialFamiliarOutfits";
-import { canOpenRedPresent } from "../familiar/lib";
+import { equipRedPresentSunglasses } from "../familiar/lib";
 import { stillsuitBonus } from "../resources/stillsuit";
 
 function chooseGun() {
@@ -81,11 +75,7 @@ const POINTER_RING_SPECS: (
   outfit: Outfit,
 ) => [
   {
-    available: have($skill`Furious Wallop`) && myFury() > 0,
-    items: $items`mafia pointer finger ring`,
-  },
-  {
-    available: have($skill`Head in the Game`),
+    available: canForceCritWithoutGear(),
     items: $items`mafia pointer finger ring`,
   },
   {
@@ -108,54 +98,42 @@ const POINTER_RING_SPECS: (
 ];
 
 export function computeBarfOutfit(
+  adventureArgument: AdventureArgument,
   spec: OutfitSpec & { familiar: Familiar },
-  sim = false,
+  simulate = false,
 ): Outfit {
-  cleaverCheck();
-  validateGarbageFoldable(spec);
-  const outfit = Outfit.from(
-    spec,
-    new Error(`Failed to construct outfit from spec ${JSON.stringify(spec)}!`),
-  );
+  const adventure = toAdventure(adventureArgument);
+  const outfit = createOutfit(adventure.location, spec);
 
-  setLocation(FarmingStrategy.location);
-
-  outfit.addBonuses(bonusGear(BonusEquipMode.BARF, { simulate: sim }));
-  applyCheeseBonus(outfit, BonusEquipMode.BARF);
-
+  const baseValues = adventureValues(adventure.target);
+  const { itemDropValue } = baseValues;
   const specialFamiliar = specialFamiliarOutfits.get(spec.familiar);
+  const objective = specialFamiliar?.itemDropObjective?.(itemDropValue);
+  const values = objective
+    ? { ...baseValues, itemDropValue: objective.valuePerItemDrop }
+    : baseValues;
+
+  outfit.addBonuses(
+    bonusGear(values, { extraBonusGear: bonusGearSets.farming, simulate }),
+  );
+  applyCheeseBonus(outfit, values);
+
   if (specialFamiliar?.equip) outfit.equip(specialFamiliar.equip);
   specialFamiliar?.configureOutfit?.(outfit);
 
-  const bjornChoice = chooseBjorn(BonusEquipMode.BARF, spec.familiar, sim);
+  const bjornChoice = chooseBjorn(spec.familiar, values, { simulate });
 
-  if (FarmingStrategy.isUnderwater()) {
+  if (underwater(adventure.location)) {
     outfit.modifier.push(`+sea`);
   }
-  outfit.modifier.push(
-    `${modeValueOfMeat(BonusEquipMode.BARF)} Meat Drop`,
-    "-tie",
-  );
 
-  const farmingItemDropValue = modeValueOfItem(BonusEquipMode.BARF);
-  const { valuePerItemDrop, maximumItemDrop } =
-    specialFamiliar?.itemDropObjective?.(farmingItemDropValue) ?? {
-      valuePerItemDrop: farmingItemDropValue,
-    };
-  outfit.modifier.push(
-    `${valuePerItemDrop} Item Drop${
-      maximumItemDrop === undefined ? "" : ` ${maximumItemDrop} Max`
-    }`,
-  );
+  applyDropValues(outfit, values, {
+    maximumItemDrop: objective?.maximumItemDrop,
+  });
 
-  if (!sober()) {
-    if (!outfit.equip($item`Drunkula's wineglass`)) {
-      throw new Error(
-        "We're overdrunk but have found ourself unable to equip a wineglass!",
-      );
-    }
-  } else {
+  if (!outfit.haveEquipped($item`Drunkula's wineglass`, $slot`off-hand`)) {
     if (
+      adventure.location.wanderers &&
       have($item`protonic accelerator pack`) &&
       get("questPAGhost") === "unstarted" &&
       get("nextParanormalActivity") <= totalTurnsPlayed()
@@ -169,37 +147,18 @@ export function computeBarfOutfit(
     }
   }
 
-  if (getKramcoWandererChance() > 0.05) {
+  if (adventure.location.wanderers && getKramcoWandererChance() > 0.05) {
     outfit.equip($item`Kramco Sausage-o-Matic™`);
   }
 
-  // Opening a big red present grants Everything Looks Red
-  if (spec.familiar === $familiar`Crimbo Shrub` && canOpenRedPresent()) {
-    outfit.equip($item`black sunglasses`);
-  }
+  equipRedPresentSunglasses(outfit);
 
-  if (!sim) {
+  if (!simulate) {
     outfit.setBonus($item`tiny stillsuit`, stillsuitBonus());
-    outfit.addBonuses(toyCupidBow(outfit));
+    outfit.addBonuses(toyCupidBow(outfit, adventure));
   }
 
-  const bjornalike = bestBjornalike(outfit);
-  if (bjornalike) {
-    outfit.setBonus(bjornalike, bjornChoice.value);
-    const other = $items`Buddy Bjorn, Crown of Thrones`.filter(
-      (i) => i !== bjornalike,
-    )[0];
-    outfit.avoid.push(other);
-
-    switch (bjornalike) {
-      case $item`Buddy Bjorn`:
-        outfit.bjornify(bjornChoice.familiar);
-        break;
-      case $item`Crown of Thrones`:
-        outfit.enthrone(bjornChoice.familiar);
-        break;
-    }
-  }
+  applyBjorn(outfit, bjornChoice);
 
   outfit.setModes({
     snowsuit: "nose",
@@ -209,7 +168,11 @@ export function computeBarfOutfit(
   return outfit;
 }
 
-export function barfOutfit(spec: OutfitSpec, sim = false): Outfit {
+export function barfOutfit(
+  adventure: AdventureArgument,
+  spec: OutfitSpec = {},
+  simulate = false,
+): Outfit {
   const { familiar, extraValue } = barfFamiliar(
     Boolean(
       spec.famequip ||
@@ -217,7 +180,7 @@ export function barfOutfit(spec: OutfitSpec, sim = false): Outfit {
     ),
   );
   try {
-    return computeBarfOutfit({ familiar, ...spec }, sim);
+    return computeBarfOutfit(adventure, { familiar, ...spec }, simulate);
   } finally {
     trackMarginalTurnExtraValue(extraValue);
   }

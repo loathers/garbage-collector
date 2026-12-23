@@ -110,7 +110,7 @@ export const yachtzeeQuest: Quest<
             throw "Failed to complete outfit";
           }
           baseOutfit.setModes({ parka: "spikolodon" });
-          return barfOutfit(baseOutfit.spec());
+          return barfOutfit(context.adventure, baseOutfit.spec());
         },
         do: () => FarmingStrategy.location,
         combat: new GarboStrategy((context) =>
@@ -139,7 +139,7 @@ export const yachtzeeQuest: Quest<
           if (!baseOutfit.equip($items`McHugeLarge left ski`)) {
             throw "Failed to complete outfit";
           }
-          return barfOutfit(baseOutfit.spec());
+          return barfOutfit(context.adventure, baseOutfit.spec());
         },
         do: () => FarmingStrategy.location,
         combat: new GarboStrategy((context) =>
