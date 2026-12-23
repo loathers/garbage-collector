@@ -1,5 +1,8 @@
 import { Familiar, Item } from "kolmafia";
+import { Outfit } from "grimoire-kolmafia";
 import {
+  $item,
+  $items,
   CrownOfThrones,
   findFairyMultiplier,
   findLeprechaunMultiplier,
@@ -8,11 +11,15 @@ import {
 } from "libram";
 import { garboAverageValue, garboValue } from "../garboValue";
 import {
+  bestBjornalike,
   BonusEquipMode,
   LIMITED_DROP_MODES,
   modeValueOfItem,
   modeValueOfMeat,
 } from "./lib";
+import { CombatOutcomes, combatOutcomeWeight } from "../lib";
+
+type BjornChoice = { familiar: Familiar; value: number };
 
 function dropsValueFunction(drops: Item[] | Map<Item, number>): number {
   return Array.isArray(drops)
@@ -26,11 +33,17 @@ function dropsValueFunction(drops: Item[] | Map<Item, number>): number {
 export function chooseBjorn(
   mode: BonusEquipMode,
   familiar: Familiar,
-  sim = false,
-): { familiar: Familiar; value: number } {
+  {
+    simulate = false,
+    outcomes = "win",
+  }: {
+    simulate?: boolean;
+    outcomes?: CombatOutcomes;
+  } = {},
+): BjornChoice {
   const leprechaunMultiplier = findLeprechaunMultiplier(familiar);
   const fairyMultiplier = findFairyMultiplier(familiar);
-  const ignoreLimitedDrops = sim || !LIMITED_DROP_MODES.includes(mode);
+  const ignoreLimitedDrops = simulate || !LIMITED_DROP_MODES.includes(mode);
   const meatValue = modeValueOfMeat(mode);
   const itemValue = modeValueOfItem(mode);
   const [weightCoefficient, meatCoefficient, itemCoefficient] = [
@@ -71,11 +84,33 @@ export function chooseBjorn(
 
   return {
     familiar: result.familiar,
-    value: CrownOfThrones.valueRider(
-      result,
-      modifierValueFunction,
-      dropsValueFunction,
-      ignoreLimitedDrops,
-    ),
+    value:
+      combatOutcomeWeight(outcomes, ["win"]) *
+      CrownOfThrones.valueRider(
+        result,
+        modifierValueFunction,
+        dropsValueFunction,
+        ignoreLimitedDrops,
+      ),
   };
+}
+
+export function applyBjorn(
+  outfit: Outfit,
+  choice: BjornChoice,
+  {
+    bjornalike = bestBjornalike(outfit),
+    forceEquip = false,
+  }: { bjornalike?: Item | null; forceEquip?: boolean } = {},
+): void {
+  if (!bjornalike) return;
+  outfit.setBonus(bjornalike, choice.value);
+  if (forceEquip) outfit.equip(bjornalike);
+  outfit.avoid.push(
+    ...$items`Buddy Bjorn, Crown of Thrones`.filter(
+      (item) => item !== bjornalike,
+    ),
+  );
+  if (bjornalike === $item`Buddy Bjorn`) outfit.bjornify(choice.familiar);
+  else outfit.enthrone(choice.familiar);
 }

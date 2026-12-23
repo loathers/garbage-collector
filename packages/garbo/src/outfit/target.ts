@@ -3,7 +3,6 @@ import {
   $effect,
   $familiar,
   $item,
-  $items,
   $location,
   $monster,
   Environment,
@@ -13,30 +12,22 @@ import {
 } from "libram";
 import { underwater } from "garbo-lib";
 import { freeFightFamiliar } from "../familiar/freeFightFamiliar";
-import { canOpenRedPresent, tuneSnapper } from "../familiar/lib";
+import { equipRedPresentSunglasses, tuneSnapper } from "../familiar/lib";
 import { meatFamiliar, underwaterMeatFamiliar } from "../familiar/meatFamiliar";
-import { chooseBjorn } from "./bjorn";
+import { applyBjorn, chooseBjorn } from "./bjorn";
 import { bonusGear, toyCupidBow } from "./dropsgear";
 import {
   applyCheeseBonus,
-  bestBjornalike,
   BonusEquipMode,
-  cleaverCheck,
+  createOutfit,
   familiarSlotNeededForBreathing,
   modeValueOfMeat,
   useUPCsIfNeeded,
-  validateGarbageFoldable,
   waterBreathingEquipment,
 } from "./lib";
 import { songboomMeat, targetingMeat } from "../lib";
 import { globalOptions } from "../config";
-import {
-  booleanModifier,
-  cliExecute,
-  meatDrop,
-  Monster,
-  setLocation,
-} from "kolmafia";
+import { booleanModifier, cliExecute, meatDrop, Monster } from "kolmafia";
 import { shouldRedigitize } from "../combat";
 import { nextWeekReady } from "../resources/sealclub";
 import { AdventureArgument, toAdventure } from "../garboWanderer";
@@ -45,20 +36,13 @@ export function meatTargetOutfit(
   spec: OutfitSpec,
   adventureArgument: AdventureArgument,
 ): Outfit {
-  cleaverCheck();
-  validateGarbageFoldable(spec);
-  const outfit = Outfit.from(
-    spec,
-    new Error(`Failed to construct outfit from spec ${JSON.stringify(spec)}`),
-  );
-
   const { location, target: parsedTarget } = toAdventure(
     adventureArgument ?? $location.none,
   );
   const target =
     parsedTarget instanceof Monster ? parsedTarget : globalOptions.target;
   const isCopyTarget = target === globalOptions.target;
-  setLocation(location);
+  const outfit = createOutfit(spec, location);
   if (location === $location`Crab Island`) {
     const meat = meatDrop($monster`giant giant crab`) + songboomMeat();
     outfit.modifier.push(`${meat / 100} Meat Drop`, "-tie");
@@ -114,10 +98,7 @@ export function meatTargetOutfit(
 
   if (isCopyTarget) outfit.afterDress(() => tuneSnapper("target"));
 
-  // Opening a big red present grants Everything Looks Red
-  if (outfit.familiar === $familiar`Crimbo Shrub` && canOpenRedPresent()) {
-    outfit.equip($item`black sunglasses`);
-  }
+  equipRedPresentSunglasses(outfit);
 
   const bjornChoice = chooseBjorn(
     targetingMeat() ? BonusEquipMode.MEAT_TARGET : BonusEquipMode.FREE,
@@ -158,8 +139,6 @@ export function meatTargetOutfit(
 
   outfit.addBonuses(toyCupidBow(outfit, adventureArgument));
 
-  const bjornalike = bestBjornalike(outfit);
-
   if (
     location === Guzzlr.getLocation() &&
     Guzzlr.turnsLeftOnQuest(false) === 1 &&
@@ -171,22 +150,7 @@ export function meatTargetOutfit(
     );
   }
 
-  if (bjornalike) {
-    outfit.setBonus(bjornalike, bjornChoice.value);
-    outfit.equip(bjornalike);
-    const other = $items`Buddy Bjorn, Crown of Thrones`.filter(
-      (i) => i !== bjornalike,
-    )[0];
-    outfit.avoid.push(other);
-    switch (bjornalike) {
-      case $item`Buddy Bjorn`:
-        outfit.bjornify(bjornChoice.familiar);
-        break;
-      case $item`Crown of Thrones`:
-        outfit.enthrone(bjornChoice.familiar);
-        break;
-    }
-  }
+  applyBjorn(outfit, bjornChoice, { forceEquip: true });
 
   outfit.setModes({
     snowsuit: "nose",

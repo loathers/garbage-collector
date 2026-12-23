@@ -12,6 +12,7 @@ import {
   mallPrice,
   myClass,
   numericModifier,
+  setLocation,
   Slot,
   toInt,
   toSlot,
@@ -144,6 +145,16 @@ export function modeValueOfMeat(mode: BonusEquipMode): number {
 
 export function modeValueOfItem(mode: BonusEquipMode): number {
   return mode === BonusEquipMode.BARF ? FarmingStrategy.itemDropValue() : 0;
+}
+
+export function createOutfit(spec: OutfitSpec, location: Location): Outfit {
+  cleaverCheck();
+  validateGarbageFoldable(spec);
+  setLocation(location);
+  return Outfit.from(
+    spec,
+    new Error(`Failed to construct outfit from spec ${JSON.stringify(spec)}!`),
+  );
 }
 
 export function bestBjornalike(outfit: Outfit): Item | null {

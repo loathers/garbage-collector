@@ -1,5 +1,5 @@
 import { Outfit, OutfitSpec } from "grimoire-kolmafia";
-import { Familiar, Location, setLocation } from "kolmafia";
+import { Familiar, Location } from "kolmafia";
 import {
   $effect,
   $familiar,
@@ -28,18 +28,13 @@ import {
 } from "../lib";
 import { AdventureArgument, toAdventure, wanderer } from "../garboWanderer";
 
-import { chooseBjorn } from "./bjorn";
+import { applyBjorn, chooseBjorn } from "./bjorn";
 import { bonusGear, toyCupidBow } from "./dropsgear";
-import {
-  applyCheeseBonus,
-  BonusEquipMode,
-  cleaverCheck,
-  validateGarbageFoldable,
-} from "./lib";
+import { applyCheeseBonus, BonusEquipMode, createOutfit } from "./lib";
 import { mimicExperienceNeeded } from "../resources/chestMimic";
 import { stillsuitBonus } from "../resources/stillsuit";
 import { globalOptions } from "../config";
-import { canOpenRedPresent } from "../familiar/lib";
+import { equipRedPresentSunglasses } from "../familiar/lib";
 import { experienceChargingValue } from "../familiar/experienceFamiliars";
 import { shouldAvoidTemporaryCupidBowSwap } from "../familiar/toyCupidBowValue";
 
@@ -83,21 +78,14 @@ export function freeFightOutfit(
   adventure: AdventureArgument,
   options: FreeFightOutfitMenuOptions = {},
 ): Outfit {
-  cleaverCheck();
-
   const { location, wanderTarget } = toAdventure(adventure);
-  setLocation(location);
 
   const computedSpec = computeOutfitSpec(spec, location);
   if (wanderTarget && wanderTarget.familiar !== $familiar.none) {
     computedSpec.familiar = wanderTarget.familiar;
   }
 
-  validateGarbageFoldable(computedSpec);
-  const outfit = Outfit.from(
-    computedSpec,
-    new Error(`Failed to construct outfit from spec ${JSON.stringify(spec)}!`),
-  );
+  const outfit = createOutfit(computedSpec, location);
 
   if (wanderTarget) {
     if (wanderTarget.peridotMonster !== $monster.none) {
@@ -133,10 +121,7 @@ export function freeFightOutfit(
     ),
   );
 
-  // Opening a big red present grants Everything Looks Red
-  if (outfit.familiar === $familiar`Crimbo Shrub` && canOpenRedPresent()) {
-    outfit.equip($item`black sunglasses`);
-  }
+  equipRedPresentSunglasses(outfit);
   const mode =
     location === $location`The Deep Machine Tunnels`
       ? BonusEquipMode.DMT
@@ -153,7 +138,7 @@ export function freeFightOutfit(
     );
   }
 
-  const bjornChoice = chooseBjorn(mode, outfit.familiar);
+  const bjornChoice = chooseBjorn(mode, outfit.familiar, { outcomes });
 
   if (get("_vampyreCloakeFormUses") < 10) {
     outfit.setBonus($item`vampyric cloake`, 500);
@@ -191,22 +176,7 @@ export function freeFightOutfit(
   const bjornalike = $items`Crown of Thrones, Buddy Bjorn`.find((item) =>
     outfit.canEquip(item),
   );
-  if (bjornalike) {
-    outfit.setBonus(bjornalike, bjornChoice.value * winWeight);
-    const other = $items`Buddy Bjorn, Crown of Thrones`.filter(
-      (i) => i !== bjornalike,
-    )[0];
-    outfit.avoid.push(other);
-
-    switch (bjornalike) {
-      case $item`Buddy Bjorn`:
-        outfit.bjornify(bjornChoice.familiar);
-        break;
-      case $item`Crown of Thrones`:
-        outfit.enthrone(bjornChoice.familiar);
-        break;
-    }
-  }
+  applyBjorn(outfit, bjornChoice, { bjornalike: bjornalike ?? null });
   outfit.setModes({
     snowsuit: "nose",
     parka: "dilophosaur",

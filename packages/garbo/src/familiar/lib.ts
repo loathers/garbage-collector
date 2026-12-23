@@ -1,3 +1,4 @@
+import type { Outfit } from "grimoire-kolmafia";
 import {
   availableAmount,
   Familiar,
@@ -104,6 +105,12 @@ export function canOpenRedPresent(): boolean {
     get("shrubGifts") === "meat" &&
     sober()
   );
+}
+
+export function equipRedPresentSunglasses(outfit: Outfit): void {
+  if (outfit.familiar === $familiar`Crimbo Shrub` && canOpenRedPresent()) {
+    outfit.equip($item`black sunglasses`);
+  }
 }
 
 /**

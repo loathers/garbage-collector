@@ -6,13 +6,11 @@ import {
   myClass,
   myFury,
   retrieveItem,
-  setLocation,
   toSlot,
   totalTurnsPlayed,
 } from "kolmafia";
 import {
   $class,
-  $familiar,
   $item,
   $items,
   $skill,
@@ -25,21 +23,19 @@ import {
 } from "libram";
 import { barfFamiliar } from "../familiar/barfFamiliar";
 import { sober } from "../lib";
-import { chooseBjorn } from "./bjorn";
+import { applyBjorn, chooseBjorn } from "./bjorn";
 import { bonusGear, toyCupidBow } from "./dropsgear";
 import {
   applyCheeseBonus,
-  bestBjornalike,
   BonusEquipMode,
-  cleaverCheck,
+  createOutfit,
   modeValueOfItem,
   modeValueOfMeat,
-  validateGarbageFoldable,
 } from "./lib";
 import { trackMarginalTurnExtraValue } from "../session";
 import { FarmingStrategy } from "../farmingStrategy";
 import { specialFamiliarOutfits } from "../familiar/specialFamiliarOutfits";
-import { canOpenRedPresent } from "../familiar/lib";
+import { equipRedPresentSunglasses } from "../familiar/lib";
 import { stillsuitBonus } from "../resources/stillsuit";
 
 function chooseGun() {
@@ -109,25 +105,20 @@ const POINTER_RING_SPECS: (
 
 export function computeBarfOutfit(
   spec: OutfitSpec & { familiar: Familiar },
-  sim = false,
+  simulate = false,
 ): Outfit {
-  cleaverCheck();
-  validateGarbageFoldable(spec);
-  const outfit = Outfit.from(
-    spec,
-    new Error(`Failed to construct outfit from spec ${JSON.stringify(spec)}!`),
-  );
+  const outfit = createOutfit(spec, FarmingStrategy.location);
 
-  setLocation(FarmingStrategy.location);
-
-  outfit.addBonuses(bonusGear(BonusEquipMode.BARF, { simulate: sim }));
+  outfit.addBonuses(bonusGear(BonusEquipMode.BARF, { simulate }));
   applyCheeseBonus(outfit, BonusEquipMode.BARF);
 
   const specialFamiliar = specialFamiliarOutfits.get(spec.familiar);
   if (specialFamiliar?.equip) outfit.equip(specialFamiliar.equip);
   specialFamiliar?.configureOutfit?.(outfit);
 
-  const bjornChoice = chooseBjorn(BonusEquipMode.BARF, spec.familiar, sim);
+  const bjornChoice = chooseBjorn(BonusEquipMode.BARF, spec.familiar, {
+    simulate,
+  });
 
   if (FarmingStrategy.isUnderwater()) {
     outfit.modifier.push(`+sea`);
@@ -173,33 +164,14 @@ export function computeBarfOutfit(
     outfit.equip($item`Kramco Sausage-o-Matic™`);
   }
 
-  // Opening a big red present grants Everything Looks Red
-  if (spec.familiar === $familiar`Crimbo Shrub` && canOpenRedPresent()) {
-    outfit.equip($item`black sunglasses`);
-  }
+  equipRedPresentSunglasses(outfit);
 
-  if (!sim) {
+  if (!simulate) {
     outfit.setBonus($item`tiny stillsuit`, stillsuitBonus());
     outfit.addBonuses(toyCupidBow(outfit));
   }
 
-  const bjornalike = bestBjornalike(outfit);
-  if (bjornalike) {
-    outfit.setBonus(bjornalike, bjornChoice.value);
-    const other = $items`Buddy Bjorn, Crown of Thrones`.filter(
-      (i) => i !== bjornalike,
-    )[0];
-    outfit.avoid.push(other);
-
-    switch (bjornalike) {
-      case $item`Buddy Bjorn`:
-        outfit.bjornify(bjornChoice.familiar);
-        break;
-      case $item`Crown of Thrones`:
-        outfit.enthrone(bjornChoice.familiar);
-        break;
-    }
-  }
+  applyBjorn(outfit, bjornChoice);
 
   outfit.setModes({
     snowsuit: "nose",
