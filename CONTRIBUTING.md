@@ -13,6 +13,12 @@ Garbo is a large, complicated script with a variety of subsystems: wanderer code
 
 Additionally, garbo's size and complexity can be a double-edged sword for contributor: on one hand, it's easy to get bamboozled by the scope, its myriad subsystems, etc; on the other, garbo's codebase contains the solution to a lot of problems, so when you'd like to add a new feature, the answer for how that feature should look is likely to already exist. In general, the "tricky" part about adding new features often boils down to determining a good way to value it--garbo's logic and framework are good at handling resources to which we can assign a value, but figuring out how to assign that value can take some thinking. But that's what you're for!
 
+## Updating KoLmafia
+
+Run `yarn bump-mafia` from the repository root to update the KoLmafia typings across workspaces, including `garbo-lib`'s peer dependency. Include the changes to `yarn.lock` and `.yarn/cache` with the manifests.
+
+Garbo and ESLint take their minimum KoLmafia revision from the `kolmafia` dependency in `packages/garbo/package.json`. For example, `^5.29531.0` means r29531 even if Yarn installs newer typings. Run `yarn check-mafia` to check that the declarations agree and that this minimum satisfies libram and Grimoire. This check also runs during `yarn check`, lint, and the Garbo build.
+
 *****
 
 # Contributing Guidelines

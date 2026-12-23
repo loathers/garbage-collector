@@ -3,6 +3,7 @@ import commonjs from "@rollup/plugin-commonjs";
 import resolve from "@rollup/plugin-node-resolve";
 import replace from "@rollup/plugin-replace";
 import { defineConfig } from "rollup";
+import { mafiaRevision } from "../../tools/mafiaVersion.mts";
 
 const extensions = [".js", ".ts"];
 
@@ -26,6 +27,7 @@ export default scripts.map(({ input, file }) =>
       replace({
         preventAssignment: true,
         values: {
+          MINIMUM_MAFIA_REVISION: String(mafiaRevision),
           "process.env.GITHUB_SHA": JSON.stringify(
             process.env["GITHUB_SHA"] ?? "CustomBuild",
           ),

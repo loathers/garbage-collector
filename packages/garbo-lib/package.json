@@ -25,7 +25,7 @@
     ]
   },
   "peerDependencies": {
-    "kolmafia": "^5.29250.0",
+    "kolmafia": "^5.29531.0",
     "libram": "^0.11.42"
   },
   "devDependencies": {

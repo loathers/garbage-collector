@@ -4,7 +4,7 @@ import prettier from "eslint-config-prettier";
 import libram, { verifyConstantsSinceRevision } from "eslint-plugin-libram";
 import { defineConfig } from "eslint/config";
 
-const VERIFY_CONSTANTS_SINCE = 29531;
+import { mafiaRevision } from "../../tools/mafiaVersion.mts";
 
 /**
  * Base ruleset that projects can extend.
@@ -68,7 +68,7 @@ export const baseConfig = defineConfig(
  * - optionally pin/verify libram constants
  */
 export async function createConfig() {
-  await verifyConstantsSinceRevision(VERIFY_CONSTANTS_SINCE);
+  await verifyConstantsSinceRevision(mafiaRevision);
 
   return defineConfig(baseConfig);
 }

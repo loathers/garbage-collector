@@ -2593,6 +2593,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/semver@npm:^7.5.8":
+  version: 7.8.0
+  resolution: "@types/semver@npm:7.8.0"
+  checksum: 30e178f8d9af07e86f589219acf4fe8dff3fe763995a69b6501983dc06bcacf40373767125a6a8437b2fd77b4660f298f9ea0afc21ce09739e0d0c6dd36e32b6
+  languageName: node
+  linkType: hard
+
 "@typescript-eslint/eslint-plugin@npm:8.50.0":
   version: 8.50.0
   resolution: "@typescript-eslint/eslint-plugin@npm:8.50.0"
@@ -4441,12 +4448,14 @@ __metadata:
   dependencies:
     "@eslint/js": ^9.39.2
     "@types/node": ^22.4.1
+    "@types/semver": ^7.5.8
     copyfiles: ^2.4.1
     data-of-loathing: ^4.3.2
     entities: ^7.0.0
     eslint: ^9.39.2
     husky: ^9.1.5
     prettier: ^3.3.3
+    semver: ^7.6.0
     typescript: ^5.9.3
     typescript-eslint: ^8.50.0
   languageName: unknown
@@ -4497,7 +4506,7 @@ __metadata:
     prettier: ^3.3.3
     typescript: ^5.5.4
   peerDependencies:
-    kolmafia: ^5.29250.0
+    kolmafia: ^5.29531.0
     libram: ^0.11.42
   languageName: unknown
   linkType: soft
