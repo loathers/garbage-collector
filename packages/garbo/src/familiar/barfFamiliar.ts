@@ -25,7 +25,7 @@ import {
   sum,
 } from "libram";
 import { NumericModifier } from "libram/dist/modifierTypes";
-import { expectedItemDropValue, HIGHLIGHT } from "../lib";
+import { HIGHLIGHT } from "../lib";
 import { computeBarfOutfit } from "../outfit/barf";
 import { estimatedGarboTurns } from "../turns";
 import { getAllDrops } from "./dropFamiliars";
@@ -41,6 +41,7 @@ import {
 import { meatFamiliar } from "./meatFamiliar";
 import { garboKnuckleboneValue, garboValue } from "../garboValue";
 import { expectedBarfMonsterRates, FarmingStrategy } from "../farmingStrategy";
+import { adventureItemDropValue } from "../outfit/valuation";
 import {
   CachedOutfit,
   familiarModifierWithOutfit,
@@ -226,10 +227,7 @@ export function shouldTargetAngryTourists(): boolean {
   // Evaluate the prospective sniff explicitly, so the current sniff cannot
   // determine whether the familiar that benefits from changing it is worthwhile.
   const monsterRates = expectedBarfMonsterRates($monster`angry tourist`);
-  const itemDropValue = sum(
-    [...monsterRates.entries()],
-    ([monster, rate]) => rate * expectedItemDropValue(monster),
-  );
+  const itemDropValue = adventureItemDropValue(monsterRates);
   const familiars = menu(
     { target: monsterRates, location: $location`Barf Mountain` },
     { mode: "barf", cupidBowValues: new Map() },
