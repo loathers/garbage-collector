@@ -554,7 +554,7 @@ const sneegleebs = $items`KoL Con 13 snowglobe, can of mixed everything`.map(
 
 export function toyCupidBow(
   outfit: Outfit,
-  adventure: AdventureArgument = FarmingStrategy.location,
+  adventure: AdventureArgument,
 ): Map<Item, number> {
   const { familiar } = outfit;
   if (!familiar || !ToyCupidBow.have()) return new Map();

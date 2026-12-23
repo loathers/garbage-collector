@@ -90,6 +90,7 @@ function getCachedOutfitValues(fam: Familiar) {
         equip: needsBoot ? $items`das boot` : [],
         avoid: $items`Kramco Sausage-o-Matic™, cursed magnifying glass, protonic accelerator pack, "I Voted!" sticker, li'l pirate costume, bag of many confections, bat wings, toy Cupid bow`,
       },
+      FarmingStrategy.location,
       true,
     );
     simulated.dress();

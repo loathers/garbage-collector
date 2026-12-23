@@ -241,14 +241,7 @@ const BarfTurnTasks: FarmingTask[] = [
       totalTurnsPlayed() % 37 === 0,
     completed: () => totalTurnsPlayed() === get("lastLightsOutTurn"),
     do: () => get("nextSpookyravenStephenRoom") as Location,
-    outfit: () =>
-      meatTargetOutfit(
-        sober() ? {} : { offhand: $item`Drunkula's wineglass` },
-        {
-          location: get("nextSpookyravenStephenRoom") ?? $location.none,
-          target: $monster`Stephen Spookyraven`,
-        },
-      ),
+    outfit: ({ adventure }) => meatTargetOutfit(wineglassSpec(), adventure),
     spendsTurn: isSteve,
     combat: new GarboStrategy(() =>
       Macro.if_(
@@ -432,7 +425,7 @@ const BarfTurnTasks: FarmingTask[] = [
     completed: () => get("_envyfishEggUsed"),
     do: () => use($item`envyfish egg`),
     spendsTurn: true,
-    outfit: () => meatTargetOutfit({}, $location.none),
+    outfit: ({ adventure }) => meatTargetOutfit({}, adventure),
     combat: new GarboStrategy(() => Macro.target("envyfish egg")),
   },
   wanderTask(
@@ -689,7 +682,7 @@ const BarfTurnTasks: FarmingTask[] = [
     },
     combat: new GarboStrategy(() => Macro.meatKill()),
     spendsTurn: () => !globalOptions.target.attributes.includes("FREE"),
-    outfit: () => meatTargetOutfit({}, $location.none),
+    outfit: ({ adventure }) => meatTargetOutfit({}, adventure),
   },
   {
     name: "Make Mimic Eggs (maximum eggs)",
@@ -704,8 +697,8 @@ const BarfTurnTasks: FarmingTask[] = [
     },
     combat: new GarboStrategy(() => Macro.meatKill()),
     spendsTurn: () => !globalOptions.target.attributes.includes("FREE"),
-    outfit: () =>
-      meatTargetOutfit({ familiar: $familiar`Chest Mimic` }, $location.none),
+    outfit: ({ adventure }) =>
+      meatTargetOutfit({ familiar: $familiar`Chest Mimic` }, adventure),
   },
   {
     name: "Fight Mimic Eggs",
@@ -714,7 +707,7 @@ const BarfTurnTasks: FarmingTask[] = [
     completed: () =>
       ChestMimic.differentiableQuantity(globalOptions.target) === 0,
     do: () => ChestMimic.differentiate(globalOptions.target),
-    outfit: () => meatTargetOutfit({}, $location.none),
+    outfit: ({ adventure }) => meatTargetOutfit({}, adventure),
     combat: new GarboStrategy(() => Macro.meatKill()),
     spendsTurn: () => !globalOptions.target.attributes.includes("FREE"),
   },

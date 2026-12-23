@@ -1,4 +1,5 @@
 import { Outfit, OutfitSpec } from "grimoire-kolmafia";
+import { underwater } from "garbo-lib";
 import {
   cliExecute,
   Familiar,
@@ -33,7 +34,7 @@ import {
   modeValueOfMeat,
 } from "./lib";
 import { trackMarginalTurnExtraValue } from "../session";
-import { FarmingStrategy } from "../farmingStrategy";
+import { AdventureArgument, toAdventure } from "../garboWanderer";
 import { specialFamiliarOutfits } from "../familiar/specialFamiliarOutfits";
 import { equipRedPresentSunglasses } from "../familiar/lib";
 import { stillsuitBonus } from "../resources/stillsuit";
@@ -105,9 +106,11 @@ const POINTER_RING_SPECS: (
 
 export function computeBarfOutfit(
   spec: OutfitSpec & { familiar: Familiar },
+  adventureArgument: AdventureArgument,
   simulate = false,
 ): Outfit {
-  const outfit = createOutfit(spec, FarmingStrategy.location);
+  const adventure = toAdventure(adventureArgument);
+  const outfit = createOutfit(spec, adventure.location);
 
   outfit.addBonuses(bonusGear(BonusEquipMode.BARF, { simulate }));
   applyCheeseBonus(outfit, BonusEquipMode.BARF);
@@ -120,7 +123,7 @@ export function computeBarfOutfit(
     simulate,
   });
 
-  if (FarmingStrategy.isUnderwater()) {
+  if (underwater(adventure.location)) {
     outfit.modifier.push(`+sea`);
   }
   outfit.modifier.push(
@@ -168,7 +171,7 @@ export function computeBarfOutfit(
 
   if (!simulate) {
     outfit.setBonus($item`tiny stillsuit`, stillsuitBonus());
-    outfit.addBonuses(toyCupidBow(outfit));
+    outfit.addBonuses(toyCupidBow(outfit, adventure));
   }
 
   applyBjorn(outfit, bjornChoice);
@@ -181,7 +184,11 @@ export function computeBarfOutfit(
   return outfit;
 }
 
-export function barfOutfit(spec: OutfitSpec, sim = false): Outfit {
+export function barfOutfit(
+  spec: OutfitSpec,
+  adventure: AdventureArgument,
+  simulate = false,
+): Outfit {
   const { familiar, extraValue } = barfFamiliar(
     Boolean(
       spec.famequip ||
@@ -189,7 +196,7 @@ export function barfOutfit(spec: OutfitSpec, sim = false): Outfit {
     ),
   );
   try {
-    return computeBarfOutfit({ familiar, ...spec }, sim);
+    return computeBarfOutfit({ familiar, ...spec }, adventure, simulate);
   } finally {
     trackMarginalTurnExtraValue(extraValue);
   }

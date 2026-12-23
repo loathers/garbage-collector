@@ -326,7 +326,10 @@ export function dailyFights(): void {
           property: "_garbo_meatChain",
           macro: firstChainMacro,
           goalMaximize: (spec: OutfitSpec, location: Location) =>
-            meatTargetOutfit(spec, location).dress(),
+            meatTargetOutfit(spec, {
+              location,
+              target: globalOptions.target,
+            }).dress(),
         },
         {
           shouldDo: true,
@@ -435,8 +438,10 @@ export function dailyFights(): void {
       const location = new TargetFightRunOptions(nextFight).location;
       const famSpec = familiarSpec(underwater(location), nextFight);
 
-      setLocation(location);
-      meatTargetOutfit({ ...nextFight.spec, ...famSpec }, location).dress();
+      meatTargetOutfit(
+        { ...nextFight.spec, ...famSpec },
+        { location, target: globalOptions.target },
+      ).dress();
 
       runTargetFight(nextFight, { action: nextFight.name });
       postCombatActions();

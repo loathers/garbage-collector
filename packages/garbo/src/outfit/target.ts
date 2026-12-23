@@ -5,7 +5,6 @@ import {
   $item,
   $location,
   $monster,
-  Environment,
   getActiveEffects,
   Guzzlr,
   have,
@@ -27,7 +26,7 @@ import {
 } from "./lib";
 import { songboomMeat, targetingMeat } from "../lib";
 import { globalOptions } from "../config";
-import { booleanModifier, cliExecute, meatDrop, Monster } from "kolmafia";
+import { booleanModifier, cliExecute, meatDrop } from "kolmafia";
 import { shouldRedigitize } from "../combat";
 import { nextWeekReady } from "../resources/sealclub";
 import { AdventureArgument, toAdventure } from "../garboWanderer";
@@ -36,11 +35,8 @@ export function meatTargetOutfit(
   spec: OutfitSpec,
   adventureArgument: AdventureArgument,
 ): Outfit {
-  const { location, target: parsedTarget } = toAdventure(
-    adventureArgument ?? $location.none,
-  );
-  const target =
-    parsedTarget instanceof Monster ? parsedTarget : globalOptions.target;
+  const adventure = toAdventure(adventureArgument);
+  const { location, target } = adventure;
   const isCopyTarget = target === globalOptions.target;
   const outfit = createOutfit(spec, location);
   if (location === $location`Crab Island`) {
@@ -67,7 +63,7 @@ export function meatTargetOutfit(
 
     if (
       !have($effect`Everything Looks Purple`) &&
-      location?.environment !== Environment.Underwater &&
+      !underwater(location) &&
       !shouldRedigitize()
     ) {
       // Blowing the purple candle grants Everything Looks Purple
@@ -87,14 +83,11 @@ export function meatTargetOutfit(
     ? familiarNeedsToBreathe
       ? underwaterMeatFamiliar()
       : meatFamiliar()
-    : freeFightFamiliar(
-        { location, target },
-        {
-          mode: isCopyTarget ? "target" : "free",
-          equipmentForced:
-            familiarNeedsToBreathe || !outfit.canEquip($item`toy Cupid bow`),
-        },
-      );
+    : freeFightFamiliar(adventure, {
+        mode: isCopyTarget ? "target" : "free",
+        equipmentForced:
+          familiarNeedsToBreathe || !outfit.canEquip($item`toy Cupid bow`),
+      });
 
   if (isCopyTarget) outfit.afterDress(() => tuneSnapper("target"));
 
@@ -137,7 +130,7 @@ export function meatTargetOutfit(
     ),
   );
 
-  outfit.addBonuses(toyCupidBow(outfit, adventureArgument));
+  outfit.addBonuses(toyCupidBow(outfit, adventure));
 
   if (
     location === Guzzlr.getLocation() &&

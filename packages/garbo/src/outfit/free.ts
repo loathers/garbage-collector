@@ -75,10 +75,11 @@ export type FreeFightOutfitMenuOptions = {
 };
 export function freeFightOutfit(
   spec: OutfitSpec = {},
-  adventure: AdventureArgument,
+  adventureArgument: AdventureArgument,
   options: FreeFightOutfitMenuOptions = {},
 ): Outfit {
-  const { location, wanderTarget } = toAdventure(adventure);
+  const adventure = toAdventure(adventureArgument);
+  const { location, wanderTarget } = adventure;
 
   const computedSpec = computeOutfitSpec(spec, location);
   if (wanderTarget && wanderTarget.familiar !== $familiar.none) {
