@@ -83,19 +83,19 @@ export type FreeFightOutfitMenuOptions = {
   everythingLooks?: boolean;
 };
 export function freeFightOutfit(
-  spec: OutfitSpec = {},
   adventureArgument: AdventureArgument,
+  spec: OutfitSpec = {},
   options: FreeFightOutfitMenuOptions = {},
 ): Outfit {
   const adventure = toAdventure(adventureArgument);
   const { location, target, wanderTarget } = adventure;
 
-  const computedSpec = computeOutfitSpec(spec, location);
+  const computedSpec = computeOutfitSpec(location, spec);
   if (wanderTarget && wanderTarget.familiar !== $familiar.none) {
     computedSpec.familiar = wanderTarget.familiar;
   }
 
-  const outfit = createOutfit(computedSpec, location);
+  const outfit = createOutfit(location, computedSpec);
   const avoidTrackedDrops = location === $location`The Deep Machine Tunnels`;
   const values = {
     ...adventureValues(target, { freeFight: true }),
@@ -201,7 +201,10 @@ export function freeFightOutfit(
   return outfit;
 }
 
-function computeOutfitSpec(spec: OutfitSpec, location: Location): OutfitSpec {
+function computeOutfitSpec(
+  location: Location,
+  spec: OutfitSpec = {},
+): OutfitSpec {
   return {
     ...spec,
     equip: [...(spec.equip ?? []), ...wanderer().getEquipment(location)],

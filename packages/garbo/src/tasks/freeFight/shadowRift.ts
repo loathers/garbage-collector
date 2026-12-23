@@ -249,7 +249,7 @@ function shadowRiftTasks(): MappingTask<AdventureContext>[] {
         completed: () => getStep("questRufus") === 1,
         choices: commonChoices,
         outfit: ({ adventure }) => {
-          const outfit = freeFightOutfit(forcer.spec, adventure);
+          const outfit = freeFightOutfit(adventure, forcer.spec);
           // freeFightOutfit defaults the parka to dilophosaur.
           outfit.setModes(forcer.spec.modes ?? {});
           return outfit;

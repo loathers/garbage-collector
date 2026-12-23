@@ -149,12 +149,12 @@ function pygmyTask({
     combat: new GarboStrategy(pygmyMacro),
     outfit: ({ adventure }) =>
       freeFightOutfit(
+        adventure,
         {
           equip: undelay(equip),
           avoid: $items`Staff of Queso Escusado, stinky cheese sword`,
           bonuses: new Map([[$item`garbage sticker`, 100]]),
         },
-        adventure,
         {
           familiarOptions: { canChooseMacro: false },
           countsAsTurnForGear: undelay(usesBowl),
@@ -198,7 +198,7 @@ export const PygmyFightTasks = [
       for (const { item } of pygmyBanishHandlers) retrieveItem(item);
     },
     outfit: ({ adventure }) =>
-      freeFightOutfit({}, adventure, { countsAsTurnForGear: true }),
+      freeFightOutfit(adventure, {}, { countsAsTurnForGear: true }),
     combatCount: () => clamp(9 - get("_drunkPygmyBanishes"), 0, 9),
   }),
   pygmyTask({

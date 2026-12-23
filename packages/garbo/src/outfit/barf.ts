@@ -98,12 +98,12 @@ const POINTER_RING_SPECS: (
 ];
 
 export function computeBarfOutfit(
-  spec: OutfitSpec & { familiar: Familiar },
   adventureArgument: AdventureArgument,
+  spec: OutfitSpec & { familiar: Familiar },
   simulate = false,
 ): Outfit {
   const adventure = toAdventure(adventureArgument);
-  const outfit = createOutfit(spec, adventure.location);
+  const outfit = createOutfit(adventure.location, spec);
 
   const baseValues = adventureValues(adventure.target);
   const { itemDropValue } = baseValues;
@@ -169,8 +169,8 @@ export function computeBarfOutfit(
 }
 
 export function barfOutfit(
-  spec: OutfitSpec,
   adventure: AdventureArgument,
+  spec: OutfitSpec = {},
   simulate = false,
 ): Outfit {
   const { familiar, extraValue } = barfFamiliar(
@@ -180,7 +180,7 @@ export function barfOutfit(
     ),
   );
   try {
-    return computeBarfOutfit({ familiar, ...spec }, adventure, simulate);
+    return computeBarfOutfit(adventure, { familiar, ...spec }, simulate);
   } finally {
     trackMarginalTurnExtraValue(extraValue);
   }

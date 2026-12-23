@@ -326,10 +326,13 @@ export function dailyFights(): void {
           property: "_garbo_meatChain",
           macro: firstChainMacro,
           goalMaximize: (spec: OutfitSpec, location: Location) =>
-            meatTargetOutfit(spec, {
-              location,
-              target: globalOptions.target,
-            }).dress(),
+            meatTargetOutfit(
+              {
+                location,
+                target: globalOptions.target,
+              },
+              spec,
+            ).dress(),
         },
         {
           shouldDo: true,
@@ -439,8 +442,8 @@ export function dailyFights(): void {
       const famSpec = familiarSpec(underwater(location), nextFight);
 
       meatTargetOutfit(
-        { ...nextFight.spec, ...famSpec },
         { location, target: globalOptions.target },
+        { ...nextFight.spec, ...famSpec },
       ).dress();
 
       runTargetFight(nextFight, { action: nextFight.name });
@@ -514,13 +517,13 @@ class FreeFight {
 
   outfit(spec: OutfitSpec, additonalOptions: FreeFightOutfitMenuOptions = {}) {
     return freeFightOutfit(
-      spec,
       this.options.monster
         ? {
             location: this.destination(),
             target: undelay(this.options.monster),
           }
         : this.destination(),
+      spec,
       additonalOptions,
     );
   }
@@ -1179,8 +1182,8 @@ function doSausage(): void {
     return;
   }
   freeFightOutfit(
-    { equip: $items`Kramco Sausage-o-Matic™` },
     { location: "wanderer", target: $monster`sausage goblin` },
+    { equip: $items`Kramco Sausage-o-Matic™` },
   ).dress();
   const currentSausages = get("_sausageFights");
   do {
@@ -1188,10 +1191,10 @@ function doSausage(): void {
     propertyManager.setChoices(wanderer().getChoices(targetLocation));
     const goblin = $monster`sausage goblin`;
     freeFightOutfit(
+      { location: "wanderer", target: $monster`sausage goblin` },
       {
         equip: $items`Kramco Sausage-o-Matic™`,
       },
-      { location: "wanderer", target: $monster`sausage goblin` },
     ).dress();
     garboAdventureAuto(
       targetLocation,
@@ -1214,10 +1217,9 @@ function doGhost() {
   const ghostLocation = get("ghostLocation");
   if (!ghostLocation) return;
   propertyManager.setChoices(wanderer().getChoices(ghostLocation));
-  freeFightOutfit(
-    { equip: $items`protonic accelerator pack` },
-    ghostLocation,
-  ).dress();
+  freeFightOutfit(ghostLocation, {
+    equip: $items`protonic accelerator pack`,
+  }).dress();
   let currentTurncount;
   do {
     currentTurncount = myTurncount();
@@ -1315,12 +1317,12 @@ function killRobortCreaturesForFree() {
     }
     freeFightOutfit(
       {
-        ...freeKill.spec,
-        familiar: $familiar`Robortender`,
-      },
-      {
         location: $location`The Copperhead Club`,
         target: $monster`Mob Penguin Capo`,
+      },
+      {
+        ...freeKill.spec,
+        familiar: $familiar`Robortender`,
       },
       {
         // The locket fights immediately follow the maps in the same Robortender stint.
@@ -1361,10 +1363,10 @@ function killRobortCreaturesForFree() {
         });
 
     freeFightOutfit(
+      roboTarget,
       roboTarget.attributes.includes("FREE")
         ? { familiar }
         : { ...freeKill.spec, familiar },
-      roboTarget,
       {
         combatCount: requiresRobortender ? remainingLocketFights() : undefined,
       },

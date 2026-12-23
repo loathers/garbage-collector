@@ -86,7 +86,7 @@ function crateOutfit(
 ) {
   const spec = runSpec(requirement, run);
   if (familiar) spec.familiar = familiar;
-  return freeFightOutfit(spec, location, {
+  return freeFightOutfit(location, spec, {
     familiarOptions: { canChooseMacro: false },
   });
 }
@@ -249,11 +249,11 @@ export const ExtrovermectinSetup: Quest<GarboTask, unknown> = {
       outfit: () => {
         const banish = getBunnyBanish();
         return freeFightOutfit(
+          $location`The Dire Warren`,
           runSpec(
             banish.requirement?.() ?? new Requirement([], {}),
             banish.run,
           ),
-          $location`The Dire Warren`,
           {
             familiarOptions: {
               canChooseMacro: false,

@@ -197,7 +197,7 @@ function mimicEggDonation(): GarboTask[] {
       name: `Harvest mimic eggs`,
       adventure: donation.monster,
       outfit: () =>
-        freeFightOutfit({ familiar: $familiar`Chest Mimic` }, donation.monster),
+        freeFightOutfit(donation.monster, { familiar: $familiar`Chest Mimic` }),
       ready: () =>
         CombatLoversLocket.canReminisce(donation.monster) &&
         (!!escape || donation.monster.attributes.includes("FREE")) &&

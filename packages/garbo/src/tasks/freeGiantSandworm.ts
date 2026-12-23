@@ -88,7 +88,7 @@ function sandwormOutfit(
   spec: OutfitSpec = {},
   options: FreeFightOutfitMenuOptions = {},
 ): Outfit {
-  return freeFightOutfit(sandwormSpec(spec), $monster`giant sandworm`, options);
+  return freeFightOutfit($monster`giant sandworm`, sandwormSpec(spec), options);
 }
 
 const DEFAULT_SANDWORM_TASK = {

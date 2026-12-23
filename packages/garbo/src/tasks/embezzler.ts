@@ -32,13 +32,10 @@ export function embezzlerFights(...exludedLuckySources: LuckySource[]): number {
 export const embezzlerFightTask = {
   name: "Fight Lucky Embezzler",
   outfit: () =>
-    meatTargetOutfit(
-      {},
-      {
-        location: $location`Cobb's Knob Treasury`,
-        target: $monster`Knob Goblin Embezzler`,
-      },
-    ),
+    meatTargetOutfit({
+      location: $location`Cobb's Knob Treasury`,
+      target: $monster`Knob Goblin Embezzler`,
+    }),
   ready: () => canAdventure($location`Cobb's Knob Treasury`),
   completed: () => !have($effect`Lucky!`),
   adventure: $location`Cobb's Knob Treasury`,

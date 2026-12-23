@@ -31,12 +31,12 @@ import { nextWeekReady } from "../resources/sealclub";
 import { AdventureArgument, toAdventure } from "../garboWanderer";
 
 export function meatTargetOutfit(
-  spec: OutfitSpec,
   adventureArgument: AdventureArgument,
+  spec: OutfitSpec = {},
 ): Outfit {
   const adventure = toAdventure(adventureArgument);
   const { location, target } = adventure;
-  const outfit = createOutfit(spec, location);
+  const outfit = createOutfit(location, spec);
   const baseValues = adventureValues(target);
   const { monsters, meatDropValue } = baseValues;
   const isCopyTarget = (monsters.get(globalOptions.target) ?? 0) > 0;

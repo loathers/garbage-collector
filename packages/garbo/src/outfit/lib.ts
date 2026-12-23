@@ -120,7 +120,10 @@ export class BonusGear {
   }
 }
 
-export function createOutfit(spec: OutfitSpec, location: Location): Outfit {
+export function createOutfit(
+  location: Location,
+  spec: OutfitSpec = {},
+): Outfit {
   cleaverCheck();
   validateGarbageFoldable(spec);
   setLocation(location);

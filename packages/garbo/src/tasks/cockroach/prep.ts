@@ -187,22 +187,19 @@ export const CockroachSetup: Quest<GarboTask, unknown> = {
       },
       do: () => get("_lastPirateRealmIsland", $location`none`),
       outfit: () =>
-        freeFightOutfit(
-          {
-            equip: $items`PirateRealm eyepatch`,
-            bonuses: outfitBonuses(),
-            familiar: freeFightFamiliar(
-              get("_lastPirateRealmIsland", $location`none`),
-              {
-                canChooseMacro: false,
-                allowAttackFamiliars: true,
-                mode: "free",
-              },
-            ),
-            avoid: $items`Roman Candelabra`,
-          },
-          get("_lastPirateRealmIsland", $location`none`),
-        ),
+        freeFightOutfit(get("_lastPirateRealmIsland", $location`none`), {
+          equip: $items`PirateRealm eyepatch`,
+          bonuses: outfitBonuses(),
+          familiar: freeFightFamiliar(
+            get("_lastPirateRealmIsland", $location`none`),
+            {
+              canChooseMacro: false,
+              allowAttackFamiliars: true,
+              mode: "free",
+            },
+          ),
+          avoid: $items`Roman Candelabra`,
+        }),
       combat: new GarboStrategy(() =>
         Macro.externalIf(
           mallPrice($item`windicle`) < 3 * get("valueOfAdventure") &&
@@ -253,6 +250,10 @@ export const CockroachFinish: Quest<GarboTask, unknown> = {
       outfit: () =>
         meatTargetOutfit(
           {
+            location: $location`Crab Island`,
+            target: $monster`giant giant crab`,
+          },
+          {
             equip: $items`PirateRealm eyepatch`,
             avoid: $items`Roman Candelabra`,
             beforeDress: [
@@ -263,10 +264,6 @@ export const CockroachFinish: Quest<GarboTask, unknown> = {
                 ),
               () => potionSetup(false),
             ],
-          },
-          {
-            location: $location`Crab Island`,
-            target: $monster`giant giant crab`,
           },
         ),
       choices: { 1368: 1 }, // fight crab

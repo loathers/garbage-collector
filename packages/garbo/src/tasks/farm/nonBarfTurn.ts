@@ -85,10 +85,9 @@ function dailyDungeon(additionalReady: () => boolean) {
     combat: new GarboStrategy(() => Macro.kill()),
     turns: () => clamp(15 - get("_lastDailyDungeonRoom"), 0, 3),
     outfit: ({ adventure }: AdventureContext) =>
-      freeFightOutfit(
-        { equip: $items`ring of Detect Boring Doors` },
-        adventure,
-      ),
+      freeFightOutfit(adventure, {
+        equip: $items`ring of Detect Boring Doors`,
+      }),
     spendsTurn: true,
   };
 }
@@ -125,14 +124,14 @@ function lavaDogs(additionalReady: () => boolean) {
     adventure: $location`The Bubblin' Caldera`,
     outfit: ({ adventure }: AdventureContext) => {
       if (!have($effect`Drenched in Lava`)) {
-        return createOutfit({}, adventure.location);
+        return createOutfit(adventure.location);
       }
       const avoid = $items`carnivorous potted plant, mutant crown, mutant arm, mutant legs, shield of the Skeleton Lord`;
       const weapon = have($item`June cleaver`) ? $item`June cleaver` : [];
       const modifier = ["Muscle"];
       if (!have($item`June cleaver`)) modifier.push(`-7 Monster Level`);
 
-      return freeFightOutfit({ modifier, weapon, avoid }, adventure);
+      return freeFightOutfit(adventure, { modifier, weapon, avoid });
     },
     combat: new GarboStrategy<FarmingContext>(() => Macro.kill()),
     turns: () => clamp(7 - $location`The Bubblin' Caldera`.turnsSpent, 0, 7),
@@ -194,12 +193,9 @@ function vampOut(additionalReady: () => boolean) {
       runChoice(-1);
     },
     outfit: () =>
-      freeFightOutfit(
-        {
-          equip: $items`plastic vampire fangs`,
-        },
-        Location.none,
-      ),
+      freeFightOutfit(Location.none, {
+        equip: $items`plastic vampire fangs`,
+      }),
     spendsTurn: true,
     turns: () => 1,
   };
@@ -263,7 +259,7 @@ const NonBarfTurnTasks: AlternateTask<FarmingContext>[] = [
       ChestMimic.differentiate(globalOptions.target);
     },
     outfit: ({ adventure }) =>
-      meatTargetOutfit({ familiar: $familiar`Chest Mimic` }, adventure),
+      meatTargetOutfit(adventure, { familiar: $familiar`Chest Mimic` }),
     combat: new GarboStrategy(() => Macro.meatKill()),
     turns: () =>
       globalOptions.ascend
@@ -399,7 +395,7 @@ const NonBarfTurnTasks: AlternateTask<FarmingContext>[] = [
     completed: () => !peridotZone(),
     do: ({ adventure }) => adventure.location,
     outfit: ({ adventure }) =>
-      freeFightOutfit({ acc1: $item`Peridot of Peril` }, adventure),
+      freeFightOutfit(adventure, { acc1: $item`Peridot of Peril` }),
     turns: () => (peridotZone() ? 1 : 0),
     spendsTurn: false,
     combat: new GarboStrategy(() => Macro.kill()),

@@ -114,8 +114,8 @@ function wanderTask(
     choices: ({ adventure }) => adventure.choices,
     outfit: ({ adventure }) =>
       freeFightOutfit(
-        undelay(spec),
         adventure,
+        undelay(spec),
         undelay(additionalOutfitOptions),
       ),
     spendsTurn: false,
@@ -216,7 +216,7 @@ const mimicSpec = () =>
     : {};
 
 const lianaOutfit = ({ adventure }: AdventureContext) =>
-  freeFightOutfit({ weapon: $item`antique machete` }, adventure);
+  freeFightOutfit(adventure, { weapon: $item`antique machete` });
 
 const digitizedTarget = () =>
   SourceTerminal.have() &&
@@ -241,7 +241,7 @@ const BarfTurnTasks: FarmingTask[] = [
       totalTurnsPlayed() % 37 === 0,
     completed: () => totalTurnsPlayed() === get("lastLightsOutTurn"),
     do: () => get("nextSpookyravenStephenRoom") as Location,
-    outfit: ({ adventure }) => meatTargetOutfit({}, adventure),
+    outfit: ({ adventure }) => meatTargetOutfit(adventure),
     spendsTurn: isSteve,
     combat: new GarboStrategy(() =>
       Macro.if_(
@@ -281,18 +281,15 @@ const BarfTurnTasks: FarmingTask[] = [
     completed: () => get("questPAGhost") === "unstarted",
     do: ({ adventure }) => adventure.location,
     outfit: ({ adventure }) =>
-      freeFightOutfit(
-        {
-          modifier:
-            get("ghostLocation") === $location`The Icy Peak`
-              ? ["Cold Resistance 5 min"]
-              : [],
-          back: have($item`protonic accelerator pack`)
-            ? $item`protonic accelerator pack`
+      freeFightOutfit(adventure, {
+        modifier:
+          get("ghostLocation") === $location`The Icy Peak`
+            ? ["Cold Resistance 5 min"]
             : [],
-        },
-        adventure,
-      ),
+        back: have($item`protonic accelerator pack`)
+          ? $item`protonic accelerator pack`
+          : [],
+      }),
     choices: ({ adventure }) => adventure.choices,
     combat: new GarboStrategy(() =>
       have($item`protonic accelerator pack`)
@@ -340,7 +337,7 @@ const BarfTurnTasks: FarmingTask[] = [
       target: SourceTerminal.getDigitizeMonster() ?? $monster.none,
     }),
     do: $location`The Briny Deeps`,
-    outfit: ({ adventure }) => meatTargetOutfit({}, adventure),
+    outfit: ({ adventure }) => meatTargetOutfit(adventure),
     combat: new GarboStrategy(
       ...digitizeMacros(Macro.item($item`pulled green taffy`)),
     ),
@@ -356,8 +353,8 @@ const BarfTurnTasks: FarmingTask[] = [
     completed: () => Counter.get("Digitize Monster") > 0,
     outfit: ({ adventure }) =>
       digitizedTarget()
-        ? meatTargetOutfit(mimicSpec(), adventure)
-        : freeFightOutfit({}, adventure),
+        ? meatTargetOutfit(adventure, mimicSpec())
+        : freeFightOutfit(adventure),
     do: ({ adventure }) => adventure.location,
     choices: ({ adventure }) => adventure.choices,
     combat: new GarboStrategy(...digitizeMacros()),
@@ -375,8 +372,8 @@ const BarfTurnTasks: FarmingTask[] = [
     outfit: ({ adventure }) =>
       LegendarySealClubbingClub.clubIntoNextWeekMonster() ===
       globalOptions.target
-        ? meatTargetOutfit(mimicSpec(), adventure)
-        : freeFightOutfit({}, adventure),
+        ? meatTargetOutfit(adventure, mimicSpec())
+        : freeFightOutfit(adventure),
     do: ({ adventure }) => adventure.location,
     choices: ({ adventure }) => adventure.choices,
     combat: new GarboStrategy(() => Macro.target("club 'em into next week")),
@@ -423,7 +420,7 @@ const BarfTurnTasks: FarmingTask[] = [
     completed: () => get("_envyfishEggUsed"),
     do: () => use($item`envyfish egg`),
     spendsTurn: true,
-    outfit: ({ adventure }) => meatTargetOutfit({}, adventure),
+    outfit: ({ adventure }) => meatTargetOutfit(adventure),
     combat: new GarboStrategy(() => Macro.target("envyfish egg")),
   },
   wanderTask(
@@ -680,7 +677,7 @@ const BarfTurnTasks: FarmingTask[] = [
     },
     combat: new GarboStrategy(() => Macro.meatKill()),
     spendsTurn: () => !globalOptions.target.attributes.includes("FREE"),
-    outfit: ({ adventure }) => meatTargetOutfit({}, adventure),
+    outfit: ({ adventure }) => meatTargetOutfit(adventure),
   },
   {
     name: "Make Mimic Eggs (maximum eggs)",
@@ -696,7 +693,7 @@ const BarfTurnTasks: FarmingTask[] = [
     combat: new GarboStrategy(() => Macro.meatKill()),
     spendsTurn: () => !globalOptions.target.attributes.includes("FREE"),
     outfit: ({ adventure }) =>
-      meatTargetOutfit({ familiar: $familiar`Chest Mimic` }, adventure),
+      meatTargetOutfit(adventure, { familiar: $familiar`Chest Mimic` }),
   },
   {
     name: "Fight Mimic Eggs",
@@ -705,7 +702,7 @@ const BarfTurnTasks: FarmingTask[] = [
     completed: () =>
       ChestMimic.differentiableQuantity(globalOptions.target) === 0,
     do: () => ChestMimic.differentiate(globalOptions.target),
-    outfit: ({ adventure }) => meatTargetOutfit({}, adventure),
+    outfit: ({ adventure }) => meatTargetOutfit(adventure),
     combat: new GarboStrategy(() => Macro.meatKill()),
     spendsTurn: () => !globalOptions.target.attributes.includes("FREE"),
   },
@@ -730,7 +727,7 @@ const BarfTurnTasks: FarmingTask[] = [
     ),
     prepare: (context) => {
       const shrine = $location`An Overgrown Shrine (Northeast)`;
-      if (!sober()) freeFightOutfit({}, shrine).dress();
+      if (!sober()) freeFightOutfit(shrine).dress();
       withChoice(785, 6, () => adv1(shrine, -1, ""));
       if (!sober()) lianaOutfit(context).dress();
     },
@@ -775,13 +772,10 @@ const BarfTurnTasks: FarmingTask[] = [
       ...adventure.choices,
     }),
     outfit: ({ adventure }) =>
-      freeFightOutfit(
-        {
-          equip: $items`Peridot of Peril`,
-          familiar: $familiar`Cookbookbat`,
-        },
-        adventure,
-      ),
+      freeFightOutfit(adventure, {
+        equip: $items`Peridot of Peril`,
+        familiar: $familiar`Cookbookbat`,
+      }),
     do: ({ adventure }) => adventure.location,
     combat: new GarboStrategy(() => Macro.basicCombat()),
     spendsTurn: true,
