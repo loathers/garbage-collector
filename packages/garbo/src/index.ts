@@ -87,6 +87,8 @@ import { FarmingStrategy } from "./farmingStrategy";
 import { shouldTargetAngryTourists } from "./familiar/barfFamiliar";
 import { runGarboFarmQuests, runGarboQuests } from "./tasks/engine";
 
+declare const MINIMUM_MAFIA_REVISION: number;
+
 // Max price for tickets. You should rethink whether Barf is the best place if they're this expensive.
 const TICKET_MAX_PRICE = 500000;
 
@@ -109,7 +111,7 @@ function defaultTarget() {
 }
 
 export function main(argString = ""): void {
-  sinceKolmafiaRevision(29401); // Track daily Black Rose Garden swaps.
+  sinceKolmafiaRevision(MINIMUM_MAFIA_REVISION);
   checkGithubVersion();
 
   fillArgs(argString);

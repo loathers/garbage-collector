@@ -2,6 +2,7 @@
   "compilerOptions": {
     "experimentalDecorators": true,
     "noEmit": true /* Do not emit outputs. */,
+    "allowImportingTsExtensions": true,
     "allowUnreachableCode": false,
     "allowUnusedLabels": false,
     "declaration": false,

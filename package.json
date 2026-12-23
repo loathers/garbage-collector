@@ -6,7 +6,9 @@
   ],
   "scripts": {
     "build": "yarn workspaces foreach -ptv run build && yarn run combineFiles",
-    "check": "yarn checkTools && yarn workspaces foreach -pv run check",
+    "check": "yarn check-mafia && yarn checkTools && yarn workspaces foreach -pv run check",
+    "check-mafia": "node tools/mafiaVersion.mts",
+    "bump-mafia": "yarn up --caret kolmafia --mode=update-lockfile && node tools/syncMafiaPeer.mts && yarn install && yarn check-mafia",
     "combineFiles": "copyfiles --up 2 \"packages/garbo/dist/**\" .; copyfiles --up 2 \"packages/garbo-relay/dist/**\" .; copyfiles --up 2 \"packages/garbo-choice/dist/**\" .",
     "format": "yarn run prettier --write .github tools && yarn workspaces foreach -pv run format",
     "lint": "yarn prettier --check tools && yarn workspaces foreach -pv run lint",
@@ -20,12 +22,14 @@
   "devDependencies": {
     "@eslint/js": "^9.39.2",
     "@types/node": "^22.4.1",
+    "@types/semver": "^7.5.8",
     "copyfiles": "^2.4.1",
     "data-of-loathing": "^4.3.2",
     "entities": "^7.0.0",
     "eslint": "^9.39.2",
     "husky": "^9.1.5",
     "prettier": "^3.3.3",
+    "semver": "^7.6.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.50.0"
   },
