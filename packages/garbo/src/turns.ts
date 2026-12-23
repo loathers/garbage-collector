@@ -22,8 +22,7 @@ import {
   SourceTerminal,
 } from "libram";
 import { globalOptions } from "./config";
-import { bonusGear } from "./outfit/dropsgear";
-import { BonusEquipMode } from "./outfit/lib";
+import { bonusGear, bonusGearSets } from "./outfit/dropsgear";
 import { adventureValues } from "./outfit/valuation";
 import { FarmingStrategy } from "./farmingStrategy";
 import { copyTargetCount } from "./target/fights";
@@ -49,7 +48,8 @@ function usingThumbRing(): boolean {
     // this turn estimate themselves. Use stable bonuses for the all-day forecast.
     const values = adventureValues(FarmingStrategy.location);
     const { meatDropValue } = values;
-    const gear = bonusGear(BonusEquipMode.BARF, values, {
+    const gear = bonusGear(values, {
+      extraBonusGear: bonusGearSets.farming,
       slot: $slot`acc1`,
       simulate: true,
     });

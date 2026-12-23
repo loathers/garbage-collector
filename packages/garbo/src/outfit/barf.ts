@@ -5,7 +5,6 @@ import {
   Familiar,
   Item,
   myClass,
-  myFury,
   retrieveItem,
   toSlot,
   totalTurnsPlayed,
@@ -14,7 +13,6 @@ import {
   $class,
   $item,
   $items,
-  $skill,
   $slot,
   Delayed,
   get,
@@ -25,13 +23,13 @@ import {
 import { barfFamiliar } from "../familiar/barfFamiliar";
 import { sober } from "../lib";
 import { applyBjorn, chooseBjorn } from "./bjorn";
-import { bonusGear, toyCupidBow } from "./dropsgear";
 import {
-  applyCheeseBonus,
-  applyDropValues,
-  BonusEquipMode,
-  createOutfit,
-} from "./lib";
+  bonusGear,
+  bonusGearSets,
+  canForceCritWithoutGear,
+  toyCupidBow,
+} from "./dropsgear";
+import { applyCheeseBonus, applyDropValues, createOutfit } from "./lib";
 import { adventureValues } from "./valuation";
 import { trackMarginalTurnExtraValue } from "../session";
 import { AdventureArgument, toAdventure } from "../garboWanderer";
@@ -78,11 +76,7 @@ const POINTER_RING_SPECS: (
   outfit: Outfit,
 ) => [
   {
-    available: have($skill`Furious Wallop`) && myFury() > 0,
-    items: $items`mafia pointer finger ring`,
-  },
-  {
-    available: have($skill`Head in the Game`),
+    available: canForceCritWithoutGear(),
     items: $items`mafia pointer finger ring`,
   },
   {
@@ -120,15 +114,15 @@ export function computeBarfOutfit(
     ? { ...baseValues, itemDropValue: objective.valuePerItemDrop }
     : baseValues;
 
-  outfit.addBonuses(bonusGear(BonusEquipMode.BARF, values, { simulate }));
-  applyCheeseBonus(outfit, BonusEquipMode.BARF);
+  outfit.addBonuses(
+    bonusGear(values, { extraBonusGear: bonusGearSets.farming, simulate }),
+  );
+  applyCheeseBonus(outfit, values);
 
   if (specialFamiliar?.equip) outfit.equip(specialFamiliar.equip);
   specialFamiliar?.configureOutfit?.(outfit);
 
-  const bjornChoice = chooseBjorn(BonusEquipMode.BARF, spec.familiar, values, {
-    simulate,
-  });
+  const bjornChoice = chooseBjorn(spec.familiar, values, { simulate });
 
   if (underwater(adventure.location)) {
     outfit.modifier.push(`+sea`);

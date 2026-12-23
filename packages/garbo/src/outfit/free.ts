@@ -33,7 +33,7 @@ import { bonusGear, toyCupidBow } from "./dropsgear";
 import {
   applyCheeseBonus,
   applyDropValues,
-  BonusEquipMode,
+  BonusGear,
   createOutfit,
 } from "./lib";
 import { adventureValues } from "./valuation";
@@ -73,6 +73,8 @@ const famExpValue = new Map<Familiar, Delayed<number>>([
 export type FreeFightOutfitMenuOptions = {
   duplicate?: boolean;
   outcomes?: CombatOutcomes;
+  countsAsTurnForGear?: boolean;
+  extraBonusGear?: readonly BonusGear[];
   familiarOptions?: Omit<FamiliarMenuOptions, "outcomes">;
   // Remaining fights in a stint that requires a familiar from the spec or wanderer plan.
   combatCount?: number;
@@ -93,7 +95,12 @@ export function freeFightOutfit(
   }
 
   const outfit = createOutfit(computedSpec, location);
-  const values = adventureValues(target, { freeFight: true });
+  const avoidTrackedDrops = location === $location`The Deep Machine Tunnels`;
+  const values = {
+    ...adventureValues(target, { freeFight: true }),
+    countsAsTurnForGear: options.countsAsTurnForGear ?? false,
+    avoidTrackedDrops,
+  };
 
   if (wanderTarget) {
     if (wanderTarget.peridotMonster !== $monster.none) {
@@ -131,10 +138,6 @@ export function freeFightOutfit(
   );
 
   equipRedPresentSunglasses(outfit);
-  const mode =
-    location === $location`The Deep Machine Tunnels`
-      ? BonusEquipMode.DMT
-      : BonusEquipMode.FREE;
 
   if (outfit.familiar !== $familiar`Patriotic Eagle`) {
     const familiarExpValue =
@@ -147,18 +150,20 @@ export function freeFightOutfit(
     );
   }
 
-  const bjornChoice = chooseBjorn(mode, outfit.familiar, values, { outcomes });
+  const bjornChoice = chooseBjorn(outfit.familiar, values, { outcomes });
 
   if (get("_vampyreCloakeFormUses") < 10) {
     outfit.setBonus($item`vampyric cloake`, 500);
   }
 
-  outfit.addBonuses(bonusGear(mode, values, { outcomes }));
-  applyCheeseBonus(outfit, mode);
+  outfit.addBonuses(
+    bonusGear(values, { outcomes, extraBonusGear: options.extraBonusGear }),
+  );
+  applyCheeseBonus(outfit, values);
 
   outfit.setBonus($item`tiny stillsuit`, stillsuitBonus());
 
-  if (mode !== BonusEquipMode.DMT) {
+  if (!avoidTrackedDrops) {
     if (
       requiredFamiliar &&
       options.combatCount !== undefined &&

@@ -13,7 +13,6 @@ import {
   myClass,
   numericModifier,
   setLocation,
-  Slot,
   toInt,
   toSlot,
   visitUrl,
@@ -33,6 +32,7 @@ import {
   getFoldGroup,
   have,
   Requirement,
+  sum,
   undelay,
 } from "libram";
 import { underwater } from "garbo-lib";
@@ -44,6 +44,7 @@ import {
   CombatOutcome,
   CombatOutcomes,
   combatOutcomeWeight,
+  isFree,
   sober,
 } from "../lib";
 import {
@@ -53,30 +54,34 @@ import {
 } from "../turns";
 import type { OutfitValues } from "./valuation";
 
-export enum BonusEquipMode {
-  FREE,
-  MEAT_TARGET,
-  DMT,
-  BARF,
+export type GearValuation = OutfitValues & {
+  countsAsTurnForGear?: boolean;
+  valueAtEndOfDay?: boolean;
+  avoidTrackedDrops?: boolean;
+};
+
+function chanceToCountAsTurnForGear({
+  countsAsTurnForGear,
+  monsters,
+}: GearValuation): number {
+  if (countsAsTurnForGear !== undefined) return Number(countsAsTurnForGear);
+  return sum([...monsters], ([monster, rate]) => (isFree(monster) ? 0 : rate));
 }
 
-export const FREE_MODES: readonly BonusEquipMode[] = [
-  BonusEquipMode.FREE,
-  BonusEquipMode.DMT,
-];
-
-export const LIMITED_DROP_MODES: readonly BonusEquipMode[] = [
-  BonusEquipMode.FREE,
-  BonusEquipMode.BARF,
-];
+export function valueLimitedDrops({
+  valueAtEndOfDay,
+  avoidTrackedDrops,
+}: GearValuation): boolean {
+  return !valueAtEndOfDay && !avoidTrackedDrops;
+}
 
 type BonusGearOptions = {
   outcomes?: readonly CombatOutcome[];
+  requiresTurn?: boolean;
   circumstantial?: boolean;
   requireOwned?: boolean;
-  modes?: readonly BonusEquipMode[];
-  available?: Delayed<boolean, [mode: BonusEquipMode, values: OutfitValues]>;
-  value: Delayed<number | null, [mode: BonusEquipMode, values: OutfitValues]>;
+  available?: Delayed<boolean, [values: GearValuation]>;
+  value: Delayed<number | null, [values: GearValuation]>;
 };
 
 export class BonusGear {
@@ -90,54 +95,29 @@ export class BonusGear {
   }
 
   value(
-    mode: BonusEquipMode,
-    values: OutfitValues,
+    values: GearValuation,
     outcomes: CombatOutcomes = "win",
   ): number | null {
-    if (this.options.modes && !this.options.modes.includes(mode)) {
-      return null;
-    }
+    const turnChance = this.options.requiresTurn
+      ? chanceToCountAsTurnForGear(values)
+      : 1;
     if (
+      turnChance === 0 ||
       (this.options.requireOwned !== false && !have(this.item)) ||
-      !undelay(this.options.available ?? true, mode, values)
+      !undelay(this.options.available ?? true, values)
     ) {
       return null;
     }
 
     // State and price reads must wait until valuation, after startup setup.
-    const value = undelay(this.options.value, mode, values);
-    // Weight after valuation so cached base values stay independent of the outcome mix.
+    const value = undelay(this.options.value, values);
+    // Apply probabilities after valuation so the cached base values stay reusable.
     return value === null
       ? null
-      : value * combatOutcomeWeight(outcomes, this.options.outcomes ?? ["win"]);
+      : value *
+          turnChance *
+          combatOutcomeWeight(outcomes, this.options.outcomes ?? ["win"]);
   }
-}
-
-export type BonusGearSelection = {
-  simulate?: boolean;
-  slot?: Slot;
-  outcomes?: CombatOutcomes;
-};
-
-export function bonusGearValues(
-  gear: readonly BonusGear[],
-  mode: BonusEquipMode,
-  values: OutfitValues,
-  options: BonusGearSelection = {},
-): Map<Item, number> {
-  return new Map(
-    gear
-      .filter(
-        (bonusGear) =>
-          (!options.simulate || !bonusGear.circumstantial) &&
-          (!options.slot || toSlot(bonusGear.item) === options.slot),
-      )
-      .flatMap((bonusGear) => {
-        const value = bonusGear.value(mode, values, options.outcomes);
-        // An explicit zero or negative bonus still matters to the outfit.
-        return value === null ? [] : [[bonusGear.item, value] as const];
-      }),
-  );
 }
 
 export function createOutfit(spec: OutfitSpec, location: Location): Outfit {
@@ -323,9 +303,9 @@ const getBestPantsAdventures = () =>
       .map((pants) => numericModifier(pants, "Adventures")),
   ));
 
-function cheeseBonus(mode: BonusEquipMode) {
+function cheeseBonus({ valueAtEndOfDay }: GearValuation) {
   if (globalOptions.ascend) return 0;
-  if (mode === BonusEquipMode.MEAT_TARGET) return 0;
+  if (valueAtEndOfDay) return 0;
   if (get("_stinkyCheeseCount") >= 100) return 0;
   if (stash.amountOwned($item`stinky cheese diaper`) === 0) {
     return 0;
@@ -334,7 +314,7 @@ function cheeseBonus(mode: BonusEquipMode) {
   return get("valueOfAdventure") * (10 - getBestPantsAdventures()) * (1 / 100);
 }
 
-export function applyCheeseBonus(outfit: Outfit, mode: BonusEquipMode) {
-  const bonus = cheeseBonus(mode);
+export function applyCheeseBonus(outfit: Outfit, values: GearValuation) {
+  const bonus = cheeseBonus(values);
   if (bonus > 0) outfit.modifier.push(`${bonus.toFixed(2)} stinky cheese`);
 }

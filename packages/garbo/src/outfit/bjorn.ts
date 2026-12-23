@@ -10,9 +10,8 @@ import {
   sumNumbers,
 } from "libram";
 import { garboAverageValue, garboValue } from "../garboValue";
-import { bestBjornalike, BonusEquipMode, LIMITED_DROP_MODES } from "./lib";
+import { bestBjornalike, GearValuation, valueLimitedDrops } from "./lib";
 import { CombatOutcomes, combatOutcomeWeight } from "../lib";
-import type { OutfitValues } from "./valuation";
 
 type BjornChoice = { familiar: Familiar; value: number };
 
@@ -26,9 +25,8 @@ function dropsValueFunction(drops: Item[] | Map<Item, number>): number {
 }
 
 export function chooseBjorn(
-  mode: BonusEquipMode,
   familiar: Familiar,
-  { meatDropValue, itemDropValue }: OutfitValues,
+  values: GearValuation,
   {
     simulate = false,
     outcomes = "win",
@@ -39,7 +37,8 @@ export function chooseBjorn(
 ): BjornChoice {
   const leprechaunMultiplier = findLeprechaunMultiplier(familiar);
   const fairyMultiplier = findFairyMultiplier(familiar);
-  const ignoreLimitedDrops = simulate || !LIMITED_DROP_MODES.includes(mode);
+  const ignoreLimitedDrops = simulate || !valueLimitedDrops(values);
+  const { meatDropValue, itemDropValue } = values;
   const [weightCoefficient, meatCoefficient, itemCoefficient] = [
     meatDropValue *
       (2 * leprechaunMultiplier + Math.sqrt(leprechaunMultiplier)) +
