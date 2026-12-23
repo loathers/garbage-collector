@@ -20563,7 +20563,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"3c3a3b62dcf4753c5217b62b94db6e467656bbaf"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"fda4ef77a90925c2861e2f29cbb27acf55d94259"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
@@ -36205,7 +36205,7 @@ function defaultTarget() {
 }
 function main() {
   var argString = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : "";
-  sinceKolmafiaRevision(29401); // Track daily Black Rose Garden swaps.
+  sinceKolmafiaRevision(29531);
   checkGithubVersion();
   fillArgs(argString);
   // Instant returns placed before visiting anything.
