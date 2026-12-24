@@ -1,11 +1,8 @@
 import {
   Effect,
-  equippedItem,
   haveEquipped,
   Item,
-  itemType,
   Monster,
-  myBuffedstat,
   myDaycount,
   myId,
   myMaxhp,
@@ -23,8 +20,6 @@ import {
   $monster,
   $monsters,
   $skill,
-  $slot,
-  $stat,
   ActionSource,
   ChestMimic,
   CombatLoversLocket,
@@ -39,7 +34,11 @@ import {
 import { Macro } from "../combat";
 import { GarboStrategy } from "../combatStrategy";
 import { globalOptions } from "../config";
-import { freeRunConstraints, tryFindFreeRunOrBanish } from "../lib";
+import {
+  freeRunConstraints,
+  shouldDelevel,
+  tryFindFreeRunOrBanish,
+} from "../lib";
 import { safeRestoreMpTarget } from "../restore";
 import { GarboTask } from "./engine";
 import { freeFightOutfit } from "../outfit/free";
@@ -127,16 +126,6 @@ function mimicEscape(): ActionSource | undefined {
       globalOptions.prefs.valueOfFreeFight,
   };
   return tryFindFreeRunOrBanish(constraints) ?? undefined;
-}
-
-function shouldDelevel(monster: Monster): boolean {
-  return (
-    monster.attributes.includes("Scale:") ||
-    myBuffedstat($stat`Moxie`) < monster.baseAttack + 10 ||
-    (have($skill`Hero of the Half-Shell`) &&
-      itemType(equippedItem($slot`offhand`)) === "shield" &&
-      myBuffedstat($stat`Muscle`) < monster.baseAttack + 10)
-  );
 }
 
 function monsterRequirements(monster: Monster): Requirement {

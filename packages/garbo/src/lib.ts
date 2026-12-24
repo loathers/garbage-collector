@@ -4,6 +4,7 @@ import {
   cliExecute,
   Effect,
   effectModifier,
+  equippedItem,
   Familiar,
   familiarWeight,
   fileToBuffer,
@@ -18,12 +19,14 @@ import {
   Item,
   itemAmount,
   itemDropsArray,
+  itemType,
   Location,
   meatDrop,
   meatDropModifier,
   Monster,
   mpCost,
   myBjornedFamiliar,
+  myBuffedstat,
   myEnthronedFamiliar,
   myFamiliar,
   myFullness,
@@ -59,6 +62,8 @@ import {
   $location,
   $monster,
   $skill,
+  $slot,
+  $stat,
   $thralls,
   ActionSource,
   bestLibramToCast,
@@ -934,6 +939,16 @@ function scalerCap(monster: Monster): number {
 const STRONG_SCALER_THRESHOLD = 1_000;
 export const isStrongScaler = (m: Monster) =>
   scalerCap(m) > STRONG_SCALER_THRESHOLD;
+
+export function shouldDelevel(monster: Monster): boolean {
+  return (
+    isStrongScaler(monster) ||
+    myBuffedstat($stat`Moxie`) < monster.baseAttack + 10 ||
+    (have($skill`Hero of the Half-Shell`) &&
+      itemType(equippedItem($slot`offhand`)) === "shield" &&
+      myBuffedstat($stat`Muscle`) < monster.baseAttack + 10)
+  );
+}
 
 export const isFreeAndCopyable = (monster: Monster) =>
   monster.copyable && monster.attributes.includes("FREE");
