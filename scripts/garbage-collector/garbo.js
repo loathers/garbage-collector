@@ -20560,7 +20560,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"11bd26a38005e4b55662849801bfad01a2603621"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"bb3bf55006ec9debf79c30125a6975c20ac25ce5"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
@@ -20929,6 +20929,9 @@ function scalerCap(monster) {
 }
 var STRONG_SCALER_THRESHOLD = 1_000;
 var isStrongScaler = m => scalerCap(m) > STRONG_SCALER_THRESHOLD;
+function shouldDelevel(monster) {
+  return isStrongScaler(monster) || kolmafia.myBuffedstat($stat`Moxie`) < monster.baseAttack + 10 || have$R($skill`Hero of the Half-Shell`) && kolmafia.itemType(kolmafia.equippedItem($slot`offhand`)) === "shield" && kolmafia.myBuffedstat($stat`Muscle`) < monster.baseAttack + 10;
+}
 var isFreeAndCopyable = monster => monster.copyable && monster.attributes.includes("FREE");
 var valueDrops = monster => sum(kolmafia.itemDropsArray(monster), _ref6 => {
   var drop = _ref6.drop,
@@ -22177,6 +22180,11 @@ var FarmingStrategySkeleton = /*#__PURE__*/function () {
       return this.shouldOlfact ? undelay(this.targetMonster) : null;
     }
   }, {
+    key: "delevelMonsters",
+    value: function delevelMonsters() {
+      return this.monsters().filter(m => !kolmafia.isBanished(m) && !this.banishMonsters.includes(m) && shouldDelevel(m));
+    }
+  }, {
     key: "singlePhylumInZone",
     value: function singlePhylumInZone() {
       var monsters = this.monsters().filter(m => !this.banishMonsters.includes(m));
@@ -22271,7 +22279,7 @@ var THE_CORAL_CORRAL = {
   outfit: banishOutfit,
   combat: _ref4 => {
     var banish = _ref4.banish;
-    return Macro.externalIf(!get$2("seahorseName"), Macro.if_($monster`wild seahorse`, Macro.item($item`sea cowbell`).item($item`sea cowbell`).item($item`sea cowbell`).item($item`sea lasso`).abortWithMsg("Wild seahorse should have been tamed, what happened?"))).farmingBanish(banish).externalIf(kolmafia.myBuffedstat($stat`Moxie`) < $monster`sea cow`.baseAttack + 10 || have$R($skill`Hero of the Half-Shell`) && kolmafia.itemType(kolmafia.equippedItem($slot`offhand`)) === "shield" && kolmafia.myBuffedstat($stat`Muscle`) < $monster`sea cow`.baseAttack + 10, Macro.delevel()).externalIf(redTaffyWorth(), Macro.tryItem($item`pulled red taffy`)).meatKill();
+    return Macro.externalIf(!get$2("seahorseName"), Macro.if_($monster`wild seahorse`, Macro.item($item`sea cowbell`).item($item`sea cowbell`).item($item`sea cowbell`).item($item`sea lasso`).abortWithMsg("Wild seahorse should have been tamed, what happened?"))).farmingBanish(banish).externalIf(redTaffyWorth(), Macro.tryItem($item`pulled red taffy`)).meatKill();
   }
 };
 var THE_MARINARA_TRENCH = {
@@ -22287,7 +22295,7 @@ var THE_MARINARA_TRENCH = {
   outfit: banishOutfit,
   combat: _ref5 => {
     var banish = _ref5.banish;
-    return Macro.farmingBanish(banish).externalIf(kolmafia.myBuffedstat($stat`Moxie`) < $monster`giant squid`.baseAttack + 10 || have$R($skill`Hero of the Half-Shell`) && kolmafia.itemType(kolmafia.equippedItem($slot`offhand`)) === "shield" && kolmafia.myBuffedstat($stat`Muscle`) < $monster`giant squid`.baseAttack + 10, Macro.delevel()).externalIf(redTaffyWorth(), Macro.tryItem($item`pulled red taffy`)).meatKill();
+    return Macro.farmingBanish(banish).externalIf(redTaffyWorth(), Macro.tryItem($item`pulled red taffy`)).meatKill();
   }
 };
 var MOB_PENGUIN_CAPO = {
@@ -27703,7 +27711,8 @@ var Macro = /*#__PURE__*/function (_StrictMacro) {
       var bearArmsSetup = kolmafia.equippedAmount($item`right bear arm`) > 0 && kolmafia.equippedAmount($item`left bear arm`) > 0;
       var willCrit = (kolmafia.equippedAmount($item`mafia pointer finger ring`) > 0 || kolmafia.equippedAmount($item`bindlestocking`) > 0) && (sealClubberSetup || opsSetup || katanaSetup || capeSetup || pigSkinnerSetup || bearArmsSetup);
       var olfactMonster = FarmingStrategy.olfactMonster();
-      this.externalIf(shouldRedigitize(), Macro.if_(globalOptions.target, Macro.trySkill($skill`Digitize`))).externalIf(delevel, Macro.if_(globalOptions.target, Macro.delevel())).externalIf(have$R($skill`Blow the Purple Candle!`), Macro.if_(globalOptions.target, Macro.trySkill($skill`Blow the Purple Candle!`))).if_($monster`tumbleweed`, Macro.abort()).trySingAlong().familiarActions().tryEgg().tryDrone().externalIf(have$R($skill`Extract Oil`) && get$2("_oilExtracted") < 15, Macro.if_($monster`garbage tourist`, Macro.trySkill($skill`Extract Oil`))).externalIf(wanderingCopytargetsRemaining() <= 5 - get$2("_meteorShowerUses") && have$R($skill`Meteor Lore`) && get$2("_meteorShowerUses") < 5, Macro.if_(globalOptions.target, Macro.trySkill($skill`Meteor Shower`))).externalIf(get$2("cosmicBowlingBallReturnCombats") < 1, Macro.trySkill($skill`Bowl Straight Up`));
+      var delevelMonsters = [].concat(_toConsumableArray(delevel ? [globalOptions.target] : []), _toConsumableArray(FarmingStrategy.delevelMonsters()));
+      this.externalIf(shouldRedigitize(), Macro.if_(globalOptions.target, Macro.trySkill($skill`Digitize`))).externalIf(delevelMonsters.length > 0, Macro.if_(delevelMonsters, Macro.delevel())).externalIf(have$R($skill`Blow the Purple Candle!`), Macro.if_(globalOptions.target, Macro.trySkill($skill`Blow the Purple Candle!`))).if_($monster`tumbleweed`, Macro.abort()).trySingAlong().familiarActions().tryEgg().tryDrone().externalIf(have$R($skill`Extract Oil`) && get$2("_oilExtracted") < 15, Macro.if_($monster`garbage tourist`, Macro.trySkill($skill`Extract Oil`))).externalIf(wanderingCopytargetsRemaining() <= 5 - get$2("_meteorShowerUses") && have$R($skill`Meteor Lore`) && get$2("_meteorShowerUses") < 5, Macro.if_(globalOptions.target, Macro.trySkill($skill`Meteor Shower`))).externalIf(get$2("cosmicBowlingBallReturnCombats") < 1, Macro.trySkill($skill`Bowl Straight Up`));
       if (olfactMonster) {
         this.externalIf(have$R($skill`Transcendent Olfaction`) && (get$2("olfactedMonster") !== olfactMonster || !have$R($effect`On the Trail`)) && get$2("_olfactionsUsed") < 3, Macro.if_(olfactMonster, Macro.trySkill($skill`Transcendent Olfaction`))).externalIf(get$2("_gallapagosMonster") !== olfactMonster && have$R($skill`Gallapagosian Mating Call`), Macro.if_(olfactMonster, Macro.trySkill($skill`Gallapagosian Mating Call`))).externalIf(get$2("longConMonster") !== olfactMonster && get$2("_longConUsed") < 5 && have$R($skill`Long Con`), Macro.if_(olfactMonster, Macro.trySkill($skill`Long Con`))).externalIf(get$2("motifMonster") !== olfactMonster && have$R($skill`Motif`) && !have$R($effect`Everything Looks Blue`), Macro.if_(olfactMonster, Macro.trySkill($skill`Motif`))).externalIf(!get$2("_latteCopyUsed") && (get$2("_latteMonster") !== olfactMonster || get("Latte Monster") > 30) && have$R($item`latte lovers member's mug`), Macro.if_(olfactMonster, Macro.trySkill($skill`Offer Latte to Opponent`)));
       }
@@ -29307,9 +29316,6 @@ function mimicEscape() {
     maximumCost: () => globalOptions.prefs.valueOfAdventure ?? globalOptions.prefs.valueOfFreeFight
   });
   return tryFindFreeRunOrBanish(constraints) ?? undefined;
-}
-function shouldDelevel(monster) {
-  return monster.attributes.includes("Scale:") || kolmafia.myBuffedstat($stat`Moxie`) < monster.baseAttack + 10 || have$R($skill`Hero of the Half-Shell`) && kolmafia.itemType(kolmafia.equippedItem($slot`offhand`)) === "shield" && kolmafia.myBuffedstat($stat`Muscle`) < monster.baseAttack + 10;
 }
 function monsterRequirements(monster) {
   var maximize = ["-100 Thorns", "-100 Sporadic Thorns", "-100 Damage Aura", "-100 Sporadic Damage Aura"];
