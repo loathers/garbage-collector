@@ -303,12 +303,19 @@ export class Macro extends StrictMacro {
         bearArmsSetup);
 
     const olfactMonster = FarmingStrategy.olfactMonster();
+    const delevelMonsters = [
+      ...(delevel ? [globalOptions.target] : []),
+      ...FarmingStrategy.delevelMonsters(),
+    ];
 
     this.externalIf(
       shouldRedigitize(),
       Macro.if_(globalOptions.target, Macro.trySkill($skill`Digitize`)),
     )
-      .externalIf(delevel, Macro.if_(globalOptions.target, Macro.delevel()))
+      .externalIf(
+        delevelMonsters.length > 0,
+        Macro.if_(delevelMonsters, Macro.delevel()),
+      )
       .externalIf(
         have($skill`Blow the Purple Candle!`),
         Macro.if_(

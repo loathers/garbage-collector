@@ -3,14 +3,11 @@ import {
   canAdventure,
   Effect,
   effectFact,
-  equippedItem,
   getMonsters,
   isBanished,
-  itemType,
   Location,
   mallPrice,
   Monster,
-  myBuffedstat,
   Phylum,
 } from "kolmafia";
 import { GarboStrategy } from "./combatStrategy";
@@ -23,8 +20,6 @@ import {
   $monster,
   $monsters,
   $skill,
-  $slot,
-  $stat,
   Delayed,
   get,
   have,
@@ -38,7 +33,7 @@ import { FarmingMethod, globalOptions } from "./config";
 import { completeBarfQuest } from "./resources/realm";
 import { FarmingContext } from "./tasks/context";
 import { garboValue } from "./garboValue";
-import { songboomMeat } from "./lib";
+import { shouldDelevel, songboomMeat } from "./lib";
 import { haveEnoughBanishes } from "./resources/banish";
 import {
   adventureItemDropValue,
@@ -145,6 +140,13 @@ class FarmingStrategySkeleton {
 
   olfactMonster(): Monster | null {
     return this.shouldOlfact ? undelay(this.targetMonster) : null;
+  }
+
+  delevelMonsters(): Monster[] {
+    return this.monsters().filter(
+      (m) =>
+        !isBanished(m) && !this.banishMonsters.includes(m) && shouldDelevel(m),
+    );
   }
 
   singlePhylumInZone(): Phylum | null {
@@ -273,13 +275,6 @@ const THE_CORAL_CORRAL: FarmingStrategyOptions = {
       ),
     )
       .farmingBanish(banish)
-      .externalIf(
-        myBuffedstat($stat`Moxie`) < $monster`sea cow`.baseAttack + 10 ||
-          (have($skill`Hero of the Half-Shell`) &&
-            itemType(equippedItem($slot`offhand`)) === "shield" &&
-            myBuffedstat($stat`Muscle`) < $monster`sea cow`.baseAttack + 10),
-        Macro.delevel(),
-      )
       .externalIf(redTaffyWorth(), Macro.tryItem($item`pulled red taffy`))
       .meatKill(),
 };
@@ -297,14 +292,6 @@ const THE_MARINARA_TRENCH: FarmingStrategyOptions = {
   outfit: banishOutfit,
   combat: ({ banish }) =>
     Macro.farmingBanish(banish)
-      .externalIf(
-        myBuffedstat($stat`Moxie`) < $monster`giant squid`.baseAttack + 10 ||
-          (have($skill`Hero of the Half-Shell`) &&
-            itemType(equippedItem($slot`offhand`)) === "shield" &&
-            myBuffedstat($stat`Muscle`) <
-              $monster`giant squid`.baseAttack + 10),
-        Macro.delevel(),
-      )
       .externalIf(redTaffyWorth(), Macro.tryItem($item`pulled red taffy`))
       .meatKill(),
 };
