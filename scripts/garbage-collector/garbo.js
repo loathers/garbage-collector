@@ -18710,7 +18710,7 @@ function isQuickCombat() {
 }
 
 /** Reward data maintained by tools/updateSocp.mts. */
-// SoCP drop list updated 18 December 2026
+// SoCP drop list updated 25 December 2026
 var dailySpecials = {
   "Five": {
     "min": 10,
@@ -18720,7 +18720,7 @@ var dailySpecials = {
   "Four": {
     "min": 101,
     "max": 500,
-    "items": ["\"caramel\" orange", "BittyCar HotCar", "Crimbeau de toilette", "Crimbo Factory surprise box", "Crimboysters Rockefeller", "Elf Guard safety bear", "Uncle Greenspan's Bathroom Finance Guide", "battered Crimbo Crate", "bottle of Crimbognac", "cheap elven gloves", "cloning kit", "clovermint", "cyborg stompin' boot", "elven socks", "iron chain", "penguin thesaurus", "peppermint-scented socks", "pine cone", "reindeer hammer", "stuffed kraken", "deck of tropical cards", "set of jacks", "lollipop cufflinks"]
+    "items": ["\"caramel\" orange", "BittyCar HotCar", "Crimbeau de toilette", "Crimbo Factory surprise box", "Crimboysters Rockefeller", "Elf Guard safety bear", "Uncle Greenspan's Bathroom Finance Guide", "battered Crimbo Crate", "bottle of Crimbognac", "cheap elven gloves", "cloning kit", "clovermint", "cyborg stompin' boot", "elven socks", "iron chain", "penguin thesaurus", "peppermint-scented socks", "pine cone", "reindeer hammer", "stuffed kraken", "deck of tropical cards", "set of jacks", "lollipop cufflinks", "gummi bowtie"]
   },
   "Three": {
     "min": 501,
@@ -20560,7 +20560,7 @@ function checkGithubVersion() {
       // Query GitHub for latest release commit
       var gitBranches = JSON.parse(gitData);
       var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"bb3bf55006ec9debf79c30125a6975c20ac25ce5"})`);
+      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"097d954eda4c39a85f27c573e2fd3d1f19cc2ea9"})`);
       if (releaseSHA === localSHA) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
       } else if (releaseSHA === undefined) {
