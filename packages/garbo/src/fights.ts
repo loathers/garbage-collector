@@ -163,13 +163,8 @@ const firstChainMacro = () =>
           SourceTerminal.getDigitizeMonster() !== globalOptions.target,
           Macro.tryCopier($skill`Digitize`),
         )
-          .tryCopier($item`Spooky Putty sheet`)
-          .tryCopier($item`Rain-Doh black box`)
-          .tryCopier($item`4-d camera`)
-          .tryCopier($item`unfinished ice sculpture`)
-          .externalIf(
-            get("_enamorangs") === 0,
-            Macro.tryCopier($item`LOV Enamorang`),
+          .tryCopierQueue(
+            $items`Spooky Putty sheet, Rain-Doh black box, 4-d camera, unfinished ice sculpture, LOV Enamorang`,
           )
           .tryCopier($skill`Club 'Em Into Next Week`),
         Macro.skill($skill`lecture on relativity`),
@@ -192,13 +187,8 @@ const secondChainMacro = () =>
           get("_sourceTerminalDigitizeMonster") !== globalOptions.target,
           Macro.tryCopier($skill`Digitize`),
         )
-          .tryCopier($item`Spooky Putty sheet`)
-          .tryCopier($item`Rain-Doh black box`)
-          .tryCopier($item`4-d camera`)
-          .tryCopier($item`unfinished ice sculpture`)
-          .externalIf(
-            get("_enamorangs") === 0,
-            Macro.tryCopier($item`LOV Enamorang`),
+          .tryCopierQueue(
+            $items`Spooky Putty sheet, Rain-Doh black box, 4-d camera, unfinished ice sculpture, LOV Enamorang`,
           )
           .tryCopier($skill`Club 'Em Into Next Week`),
         Macro.skill($skill`lecture on relativity`),

@@ -267,11 +267,9 @@ const THE_CORAL_CORRAL: FarmingStrategyOptions = {
       !get("seahorseName"),
       Macro.if_(
         $monster`wild seahorse`,
-        Macro.item($item`sea cowbell`)
-          .item($item`sea cowbell`)
-          .item($item`sea cowbell`)
-          .item($item`sea lasso`)
-          .abortWithMsg("Wild seahorse should have been tamed, what happened?"),
+        Macro.tryHaveItemQueue(
+          $items`sea cowbell, sea cowbell, sea cowbell, sea lasso`,
+        ).abortWithMsg("Wild seahorse should have been tamed, what happened?"),
       ),
     )
       .farmingBanish(banish)

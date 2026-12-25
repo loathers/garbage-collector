@@ -92,6 +92,38 @@ export function shouldAffirmationHate(): boolean {
   return true;
 }
 
+function copierAvailable(item: Item): boolean {
+  if (!have(item)) return false;
+  switch (item) {
+    case $item`Spooky Putty sheet`:
+      return (
+        get("spookyPuttyCopiesMade") + Math.max(1, get("_raindohCopiesMade")) <
+        6
+      );
+    case $item`Rain-Doh black box`:
+      return (
+        get("_raindohCopiesMade") + Math.max(1, get("spookyPuttyCopiesMade")) <
+        6
+      );
+    case $item`4-d camera`:
+      return !get("_cameraUsed") && !have($item`shaking 4-d camera`);
+    case $item`crappy camera`:
+      return !get("_crappyCameraUsed") && !have($item`shaking crappy camera`);
+    case $item`unfinished ice sculpture`:
+      return !get("_iceSculptureUsed") && !have($item`ice sculpture`);
+    case $item`pulled green taffy`:
+      return !get("_envyfishEggUsed") && !have($item`envyfish egg`);
+    case $item`print screen button`:
+    case $item`alpine watercolor set`:
+      return true;
+    case $item`LOV Enamorang`:
+      return get("_enamorangs") === 0 && !get("enamorangMonster");
+  }
+
+  // Unsupported item
+  return false;
+}
+
 function preferMuscleCombat(): boolean {
   return (
     myBuffedstat($stat`Muscle`) > 100 &&
@@ -126,6 +158,16 @@ export class Macro extends StrictMacro {
 
   static tryHaveItem(item: Item | null): Macro {
     return new Macro().tryHaveItem(item);
+  }
+
+  tryHaveItemQueue(items: Item[]): Macro {
+    const ownedItems = items.filter((item) => have(item));
+    if (ownedItems.length === 0) return this;
+    return this.lenient().itemQueue(ownedItems).strict();
+  }
+
+  static tryHaveItemQueue(items: Item[]): Macro {
+    return new Macro().tryHaveItemQueue(items);
   }
 
   trySingAlong(): Macro {
@@ -184,56 +226,13 @@ export class Macro extends StrictMacro {
   }
 
   tryCopier(itemOrSkill: Item | Skill): Macro {
+    if (itemOrSkill instanceof Item) {
+      return this.externalIf(
+        copierAvailable(itemOrSkill),
+        Macro.tryItem(itemOrSkill),
+      );
+    }
     switch (itemOrSkill) {
-      case $item`Spooky Putty sheet`:
-        return this.externalIf(
-          get("spookyPuttyCopiesMade") +
-            Math.max(1, get("_raindohCopiesMade")) <
-            6 &&
-            $items`Spooky Putty sheet, Spooky Putty monster`.some((item) =>
-              have(item),
-            ),
-          Macro.tryItem(itemOrSkill),
-        );
-      case $item`Rain-Doh black box`:
-        return this.externalIf(
-          get("_raindohCopiesMade") +
-            Math.max(1, get("spookyPuttyCopiesMade")) <
-            6 &&
-            $items`Rain-Doh black box, Rain-Doh box full of monster`.some(
-              (item) => have(item),
-            ),
-          Macro.tryItem(itemOrSkill),
-        );
-      case $item`4-d camera`:
-        return this.externalIf(
-          !get("_cameraUsed") && !have($item`shaking 4-d camera`),
-          Macro.tryHaveItem(itemOrSkill),
-        );
-      case $item`crappy camera`:
-        return this.externalIf(
-          !get("_crappyCameraUsed") && !have($item`shaking crappy camera`),
-          Macro.tryHaveItem(itemOrSkill),
-        );
-      case $item`unfinished ice sculpture`:
-        return this.externalIf(
-          !get("_iceSculptureUsed") && !have($item`ice sculpture`),
-          Macro.tryHaveItem(itemOrSkill),
-        );
-      case $item`pulled green taffy`:
-        return this.externalIf(
-          !get("_envyfishEggUsed") && !have($item`envyfish egg`),
-          Macro.tryHaveItem(itemOrSkill),
-        );
-      case $item`print screen button`:
-        return this.tryHaveItem(itemOrSkill);
-      case $item`alpine watercolor set`:
-        return this.tryHaveItem(itemOrSkill);
-      case $item`LOV Enamorang`:
-        return this.externalIf(
-          get("_enamorangs") < 5 && !get("enamorangMonster"),
-          Macro.tryHaveItem(itemOrSkill),
-        );
       case $skill`Club 'Em Into Next Week`:
         return this.externalIf(
           haveEquipped($item`legendary seal-clubbing club`),
@@ -254,6 +253,14 @@ export class Macro extends StrictMacro {
     return new Macro().tryCopier(itemOrSkill);
   }
 
+  tryCopierQueue(items: Item[]): Macro {
+    return this.tryHaveItemQueue(items.filter((item) => copierAvailable(item)));
+  }
+
+  static tryCopierQueue(items: Item[]): Macro {
+    return new Macro().tryCopierQueue(items);
+  }
+
   delevel(): Macro {
     return this.tryHaveSkill($skill`Curse of Weaksauce`)
       .externalIf(
@@ -269,9 +276,9 @@ export class Macro extends StrictMacro {
       .tryHaveSkill($skill`Pocket Crumbs`)
       .tryHaveItem($item`train whistle`)
       .tryHaveSkill($skill`Entangling Noodles`)
-      .tryHaveItem($item`little red book`)
-      .tryHaveItem($item`Rain-Doh blue balls`)
-      .tryHaveItem($item`Rain-Doh indigo cup`);
+      .tryHaveItemQueue(
+        $items`little red book, Rain-Doh blue balls, Rain-Doh indigo cup`,
+      );
   }
 
   static delevel(): Macro {
@@ -589,14 +596,13 @@ export class Macro extends StrictMacro {
         SourceTerminal.getSkills().includes($skill`Extract`),
         Macro.trySkill($skill`Extract`),
       )
-      .tryHaveItem($item`porquoise-handled sixgun`)
       .externalIf(
         have($skill`Meteor Lore`),
         Macro.trySkill($skill`Micrometeorite`),
       )
-      .tryHaveItem($item`Time-Spinner`)
-      .tryHaveItem($item`Rain-Doh indigo cup`)
-      .tryHaveItem($item`Rain-Doh blue balls`)
+      .tryHaveItemQueue(
+        $items`porquoise-handled sixgun, Time-Spinner, Rain-Doh indigo cup, Rain-Doh blue balls`,
+      )
       .externalIf(
         haveEquipped($item`Buddy Bjorn`) ||
           haveEquipped($item`Crown of Thrones`),
@@ -905,13 +911,8 @@ export class Macro extends StrictMacro {
             shouldRedigitize(),
           Macro.tryCopier($skill`Digitize`),
         )
-        .tryCopier($item`Spooky Putty sheet`)
-        .tryCopier($item`Rain-Doh black box`)
-        .tryCopier($item`4-d camera`)
-        .tryCopier($item`unfinished ice sculpture`)
-        .externalIf(
-          get("_enamorangs") === 0,
-          Macro.tryCopier($item`LOV Enamorang`),
+        .tryCopierQueue(
+          $items`Spooky Putty sheet, Rain-Doh black box, 4-d camera, unfinished ice sculpture, LOV Enamorang`,
         )
         .tryCopier($skill`Club 'Em Into Next Week`)
         .meatKill(false),

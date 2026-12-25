@@ -847,10 +847,9 @@ const FreeFightTasks = [
         )
         .tryItem($item`train whistle`)
         .trySkill($skill`Micrometeorite`)
-        .tryItem($item`Time-Spinner`)
-        .tryItem($item`little red book`)
-        .tryItem($item`Rain-Doh blue balls`)
-        .tryItem($item`Rain-Doh indigo cup`)
+        .tryHaveItemQueue(
+          $items`Time-Spinner, little red book, Rain-Doh blue balls, Rain-Doh indigo cup`,
+        )
         .trySkill($skill`Entangling Noodles`)
         .trySkill($skill`Frost Bite`)
         .kill(),
