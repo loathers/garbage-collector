@@ -36,6 +36,7 @@ import {
   set,
   tryFindFreeRun,
 } from "libram";
+import { maximizeParameters } from "../outfit/modifiers";
 import { freeFightFamiliar } from "../familiar/freeFightFamiliar";
 import {
   freeRunConstraints,
@@ -216,7 +217,7 @@ export function sniffCrateRun(): ActionSource {
 // equip latte and saber for lattesniff and saberfriends, if we want to
 // Crank up ML to make sure the crate survives several rounds; we may have some passive damage
 export function sniffCrateRequirement(): Requirement {
-  return new Requirement(["100 Monster Level"], {
+  return new Requirement(maximizeParameters({ "Monster Level": 100 }), {
     forceEquip: sniffEquipment(),
     preventEquip: $items`carnivorous potted plant`,
   });
@@ -369,10 +370,13 @@ function springKickBanish(): Banish {
     prepare: () => run.constraints.preparation?.(),
     // To prevent death of both self and monster
     requirement: () =>
-      new Requirement(["100 Monster Level, 100 Muscle"], {
-        preventEquip: $items`carnivorous potted plant, Kramco Sausage-o-Matic™`,
-        forceEquip: [$item`spring shoes`],
-      }),
+      new Requirement(
+        maximizeParameters({ "Monster Level": 100, Muscle: 100 }),
+        {
+          preventEquip: $items`carnivorous potted plant, Kramco Sausage-o-Matic™`,
+          forceEquip: [$item`spring shoes`],
+        },
+      ),
     run,
   };
 }
@@ -387,7 +391,7 @@ const longBanishes: Banish[] = [
     price: () => get("valueOfAdventure"), // Batter up takes an adventure, cost is slightly higher than this because of effect cost
     macro: () => Macro.skill($skill`Batter Up!`),
     requirement: () =>
-      new Requirement(["100 Monster Level"], {
+      new Requirement(maximizeParameters({ "Monster Level": 100 }), {
         preventEquip: $items`carnivorous potted plant`,
         forceEquip: [getClub()],
       }),

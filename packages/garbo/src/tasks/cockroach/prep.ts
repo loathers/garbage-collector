@@ -5,7 +5,6 @@ import {
   handlingChoice,
   lastChoice,
   mallPrice,
-  maximize,
   myAdventures,
   myMaxhp,
   restoreHp,
@@ -29,6 +28,7 @@ import { Macro } from "../../combat";
 import { GarboStrategy } from "../../combatStrategy";
 import { freeFightFamiliar } from "../../familiar/freeFightFamiliar";
 import { freeFightOutfit } from "../../outfit/free";
+import { maximizeMp } from "../../outfit/modifiers";
 import { meatTargetOutfit } from "../../outfit/target";
 import { GarboTask } from "../engine";
 import { bestCrewmate, dessertIslandWorthIt, outfitBonuses } from "./lib";
@@ -39,7 +39,7 @@ import { meatMood } from "../../mood";
 import { potionSetup } from "../../potions";
 import { highMeatMonsterCount } from "../../turns";
 
-export const CockroachSetup: Quest<GarboTask, unknown> = {
+export const CockroachSetup: Quest<GarboTask> = {
   name: "Setup Cockroach Target",
   ready: () =>
     doingGregFight() && globalOptions.target === $monster`cockroach` && sober(),
@@ -214,7 +214,7 @@ export const CockroachSetup: Quest<GarboTask, unknown> = {
   ],
 };
 
-export const CockroachFinish: Quest<GarboTask, unknown> = {
+export const CockroachFinish: Quest<GarboTask> = {
   name: "Finish Setup Cockroach Target",
   ready: () =>
     doingGregFight() && globalOptions.target === $monster`cockroach` && sober(),
@@ -257,7 +257,7 @@ export const CockroachFinish: Quest<GarboTask, unknown> = {
             equip: $items`PirateRealm eyepatch`,
             avoid: $items`Roman Candelabra`,
             beforeDress: [
-              () => maximize("MP", false), // Equip some MP stuff while we buff here since our myst was lowered while wearing eyepatch
+              maximizeMp, // Equip some MP stuff while we buff here since our myst was lowered while wearing eyepatch
               () =>
                 meatMood({ meat: targetMeat() }).execute(
                   highMeatMonsterCount(),

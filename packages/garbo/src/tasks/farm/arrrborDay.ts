@@ -33,7 +33,7 @@ export function arrrborDayTasks(): AlternateTask[] {
     adventure: $location`The Arrrboretum`,
     outfit: () => {
       return {
-        modifier: "MP Regen",
+        modifier: { "MP Regen Min": 0.5, "MP Regen Max": 0.5 },
         bonuses: new Map(
           [...arrrborDayOffhand.entries()].map(([key, value]) => [
             key,

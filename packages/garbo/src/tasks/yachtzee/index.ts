@@ -27,10 +27,7 @@ import { FarmingStrategy } from "../../farmingStrategy";
 import { barfOutfit } from "../../outfit/barf";
 import { farmPrepare } from "../farm/farmTurn";
 
-export const yachtzeeQuest: Quest<
-  AlternateTask<FarmingContext>,
-  FarmingContext
->[] = [
+export const yachtzeeQuest: Quest<AlternateTask<FarmingContext>>[] = [
   {
     name: "Yachtzee",
     completed: () => !willYachtzee() && !get("noncombatForcerActive"),
@@ -46,7 +43,8 @@ export const yachtzeeQuest: Quest<
           const outfit = new Outfit();
           const overdrunk = !sober();
           const yachtzeeFamiliar = bestYachtzeeFamiliar();
-          outfit.modifier.push("20 Meat Drop", "-tie");
+          outfit.modifierMap["Meat Drop"] = 20;
+          outfit.modifier.push("-tie");
           if (
             !(
               yachtzeeFamiliar.underwater ||
@@ -54,7 +52,7 @@ export const yachtzeeQuest: Quest<
               have($effect`Wet Willied`)
             )
           ) {
-            outfit.modifier.push("underwater familiar");
+            outfit.modifierMap["Underwater Familiar"] = true;
           }
           outfit.equip(getBestWaterBreathingEquipment(maximumYachtzees()).item);
           outfit.equip(bestFamUnderwaterGear(yachtzeeFamiliar));

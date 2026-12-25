@@ -1,4 +1,4 @@
-import { getTasks, Quest, Task } from "grimoire-kolmafia";
+import { Task } from "grimoire-kolmafia";
 import { Location, Monster } from "kolmafia";
 import { Delayed, undelay } from "libram";
 import { GarboStrategy } from "../combatStrategy";
@@ -47,16 +47,6 @@ export type MappingTask<Context = unknown> = GarboTask<Context> & {
 };
 
 export type FarmingTask = GarboTask<FarmingContext>;
-
-// Wrap grimoire's getTasks because GarboTask isn't actually a task
-export const getGarboTasks = getTasks as <
-  Context,
-  Definition extends GarboTask<Context>,
->(
-  quests: Quest<Definition, Context>[],
-  implicitAfter?: boolean,
-  verifyTaskDependencies?: boolean,
-) => Definition[];
 
 export type AdaptedTask<
   Context extends AdventureContext,

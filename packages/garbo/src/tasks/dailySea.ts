@@ -30,7 +30,7 @@ const DailySeaTasks: GarboTask[] = [
   },
 ];
 
-export const DailySeaQuest: Quest<GarboTask, unknown> = {
+export const DailySeaQuest: Quest<GarboTask> = {
   name: "Daily Sea",
   tasks: DailySeaTasks,
 };

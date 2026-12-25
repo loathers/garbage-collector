@@ -1,5 +1,4 @@
-import { OutfitSpec, Quest } from "grimoire-kolmafia";
-import { getGarboTasks } from "../task";
+import { getTasks, OutfitSpec, Quest } from "grimoire-kolmafia";
 import {
   adv1,
   availableAmount,
@@ -27,6 +26,7 @@ import {
   myClass,
   myFamiliar,
   myMaxhp,
+  myPrimestat,
   mySoulsauce,
   numericModifier,
   print,
@@ -283,7 +283,7 @@ const GRIMACIA_TASK = {
         (item) => have(item) && canEquip(item),
       );
     const spec: OutfitSpec = {
-      modifier: ["1000 Pickpocket Chance"],
+      modifier: { "Pickpocket Chance": 1000 },
       equip: $items`Fourth of May Cosplay Saber`,
     };
     if (have($familiar`Red-Nosed Snapper`)) {
@@ -785,10 +785,10 @@ const FreeFightTasks = [
           back: $items`unwrapped knock-off retro superhero cape`,
           modes: { retrocape: ["robot", "kiss"] },
           avoid: $items`mutant crown, mutant arm, mutant legs, shield of the Skeleton Lord`,
-          modifier:
-            numericModifier("Monster Level") >= 50
-              ? "-7 Monster Level"
-              : "-Monster Level", // Above 50 ML, monsters resist stuns.
+          modifier: {
+            // Above 50 ML, monsters resist stuns.
+            "Monster Level": numericModifier("Monster Level") >= 50 ? -7 : -1,
+          },
         },
         {
           familiarOptions: {
@@ -859,7 +859,7 @@ const FreeFightTasks = [
       freeFightOutfit(
         adventure,
         {
-          modifier: ["1000 mainstat"],
+          modifier: { [myPrimestat().toString()]: 1000 },
           avoid: $items`mutant crown, mutant arm, mutant legs, shield of the Skeleton Lord`,
         },
         { familiarOptions: { canChooseMacro: false } },
@@ -1120,10 +1120,10 @@ const FreeFightTasks = [
       freeFightOutfit(adventure, {
         modifier:
           get("_questPartyFairQuest") === "trash"
-            ? ["100 Item Drop"]
+            ? { "Item Drop": 100 }
             : get("_questPartyFairQuest") === "dj"
-              ? ["100 Meat Drop"]
-              : [],
+              ? { "Meat Drop": 100 }
+              : undefined,
         equip: get("_partyHard")
           ? $items`PARTY HARD T-shirt`
           : have($item`January's Garbage Tote`) &&
@@ -1280,21 +1280,15 @@ export function possibleFreeFightQuestTentacleFights(): number {
   );
 }
 
-export function freeFightQuest(): Quest<
-  MappingTask<AdventureContext>,
-  AdventureContext
-> {
+export function freeFightQuest(): Quest<MappingTask<AdventureContext>> {
   return {
     name: "Free Fight",
-    tasks: [...FreeFightTasks, ...getGarboTasks([shadowRiftQuest()])],
+    tasks: [...FreeFightTasks, ...getTasks([shadowRiftQuest()])],
     ready: () => sober() && myAdventures() > 0 && !have($effect`Feeling Lost`),
   };
 }
 
-export function mappingRecoveryQuest(): Quest<
-  MappingTask<AdventureContext>,
-  AdventureContext
-> {
+export function mappingRecoveryQuest(): Quest<MappingTask<AdventureContext>> {
   return {
     name: "Mapping Recovery",
     tasks: [

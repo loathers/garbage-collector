@@ -32,7 +32,7 @@ import {
   undelay,
   withProperty,
 } from "libram";
-import { Quest } from "grimoire-kolmafia";
+import { getTasks, Quest } from "grimoire-kolmafia";
 import { getAvailableUltraRareZones } from "garbo-lib";
 
 import { Macro } from "../../combat";
@@ -44,8 +44,7 @@ import { createOutfit } from "../../outfit/lib";
 import { meatTargetOutfit } from "../../outfit/target";
 import { wanderingCopytargetsRemaining } from "../../turns";
 
-import { AlternateTask, GarboTask } from "../engine";
-import { getGarboTasks } from "../task";
+import { AlternateTask, FarmingTask } from "../engine";
 import { canContinue } from "./lib";
 import { arrrborDayTasks } from "./arrrborDay";
 import { garboValue } from "../../garboValue";
@@ -127,11 +126,12 @@ function lavaDogs(additionalReady: () => boolean) {
         return createOutfit(adventure.location);
       }
       const avoid = $items`carnivorous potted plant, mutant crown, mutant arm, mutant legs, shield of the Skeleton Lord`;
-      const weapon = have($item`June cleaver`) ? $item`June cleaver` : [];
-      const modifier = ["Muscle"];
-      if (!have($item`June cleaver`)) modifier.push(`-7 Monster Level`);
-
-      return freeFightOutfit(adventure, { modifier, weapon, avoid });
+      const haveCleaver = have($item`June cleaver`);
+      return freeFightOutfit(adventure, {
+        modifier: { Muscle: 1, "Monster Level": haveCleaver ? undefined : -7 },
+        weapon: haveCleaver ? $item`June cleaver` : [],
+        avoid,
+      });
     },
     combat: new GarboStrategy<FarmingContext>(() => Macro.kill()),
     turns: () => clamp(7 - $location`The Bubblin' Caldera`.turnsSpent, 0, 7),
@@ -316,7 +316,7 @@ const NonBarfTurnTasks: AlternateTask<FarmingContext>[] = [
     ...lavaDogs(() => !willDrunkAdventure()),
     sobriety: "sober",
   },
-  ...getGarboTasks(yachtzeeQuest), // Use NC forces and adventure to get the Yachtzee NC
+  ...getTasks(yachtzeeQuest), // Use NC forces and adventure to get the Yachtzee NC
   {
     name: "Daily Dungeon (drunk)",
     ...dailyDungeon(() => willDrunkAdventure()),
@@ -464,10 +464,7 @@ function nonBarfTurns(): number {
 }
 
 let startedNonBarf: boolean = false;
-export const NonBarfTurnQuest: Quest<
-  GarboTask<FarmingContext>,
-  FarmingContext
-> = {
+export const NonBarfTurnQuest: Quest<FarmingTask> = {
   name: "Non Barf Turn",
   tasks: NonBarfTurnTasks,
   ready: () => {

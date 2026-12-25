@@ -492,7 +492,7 @@ function usePorkToilet(): GarboPostTask {
 
 export function PostQuest<C = unknown>(
   completed?: () => boolean,
-): Quest<GarboTask<C>, C> {
+): Quest<GarboTask<C>> {
   return {
     name: "Postcombat",
     completed,

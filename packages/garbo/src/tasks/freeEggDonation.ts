@@ -11,7 +11,7 @@ import {
   toInt,
   visitUrl,
 } from "kolmafia";
-import { Quest } from "grimoire-kolmafia";
+import { OutfitModifiers, Quest } from "grimoire-kolmafia";
 import {
   $effect,
   $familiar,
@@ -41,6 +41,7 @@ import {
 } from "../lib";
 import { safeRestoreMpTarget } from "../restore";
 import { GarboTask } from "./engine";
+import { maximizeParameters } from "../outfit/modifiers";
 import { freeFightOutfit } from "../outfit/free";
 
 function queryEggNetIncomplete(): Map<Monster, number> {
@@ -129,18 +130,18 @@ function mimicEscape(): ActionSource | undefined {
 }
 
 function monsterRequirements(monster: Monster): Requirement {
-  const maximize = [
-    "-100 Thorns",
-    "-100 Sporadic Thorns",
-    "-100 Damage Aura",
-    "-100 Sporadic Damage Aura",
-  ];
+  const modifiers: OutfitModifiers = {
+    Thorns: -100,
+    "Sporadic Thorns": -100,
+    "Damage Aura": -100,
+    "Sporadic Damage Aura": -100,
+  };
   const options: Partial<MaximizeOptions> = {
     preventEquip: $items`carnivorous potted plant, Kramco Sausage-o-Matic™`,
   };
   switch (monster) {
     default:
-      maximize.push("100 Avoid Attack");
+      modifiers["Avoid Attack"] = 100;
       options.bonusEquip = new Map<Item, number>([
         [$item`unwrapped knock-off retro superhero cape`, 300],
         [$item`navel ring of navel gazing`, 50],
@@ -152,7 +153,7 @@ function monsterRequirements(monster: Monster): Requirement {
       ]);
       break;
   }
-  return new Requirement(maximize, options);
+  return new Requirement(maximizeParameters(modifiers), options);
 }
 
 function monsterEffects(monster: Monster): Effect[] {
@@ -235,9 +236,7 @@ function mimicEggDonation(): GarboTask[] {
   ];
 }
 
-export const FreeMimicEggDonationQuest: Delayed<
-  Quest<GarboTask, unknown>
-> = () => ({
+export const FreeMimicEggDonationQuest: Delayed<Quest<GarboTask>> = () => ({
   name: "Free Mimic Egg Donation",
   tasks: [...mimicEggDonation()],
   ready: () =>
