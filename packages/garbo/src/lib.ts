@@ -11,6 +11,9 @@ import {
   fullnessLimit,
   getLocketMonsters,
   getMonsters,
+  gitAtHead,
+  gitExists,
+  gitFetch,
   gitInfo,
   haveEquipped,
   holiday,
@@ -347,41 +350,31 @@ export function howManySausagesCouldIEat() {
 }
 
 /**
- * Compares the local version of Garbo against the most recent release branch, printing results to the CLI
+ * Fetches the local Garbo checkout and compares it against its release branch, printing results to the CLI
  */
 export function checkGithubVersion(): void {
   if (process.env.GITHUB_REPOSITORY === "CustomBuild") {
     print("Skipping version check for custom build");
   } else if (process.env.GITHUB_REPOSITORY !== undefined) {
-    const localSHA =
-      gitInfo("loathers-garbage-collector-release").commit ||
-      gitInfo("Loathing-Associates-Scripting-Society-garbage-collector-release")
-        .commit;
+    const project = [
+      "loathers-garbage-collector-release",
+      "Loathing-Associates-Scripting-Society-garbage-collector-release",
+    ].find((name) => gitExists(name));
 
-    const gitData = visitUrl(
-      `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/branches`,
-    );
-    if (!gitData) print("Failed to reach github!");
-    else {
-      // Query GitHub for latest release commit
-      const gitBranches: { name: string; commit: { sha: string } }[] =
-        JSON.parse(gitData);
-      const releaseSHA = gitBranches.find(
-        (branchInfo) => branchInfo.name === "release",
-      )?.commit?.sha;
-
+    if (!project) {
       print(
-        `Local Version: ${localSHA} (built from ${process.env.GITHUB_REF_NAME}@${process.env.GITHUB_SHA})`,
+        "Garbo was not installed with git, unable to check for update.",
+        HIGHLIGHT,
       );
-      if (releaseSHA === localSHA) {
+    } else {
+      print(
+        `Local Version: ${gitInfo(project).commit} (built from ${process.env.GITHUB_REF_NAME}@${process.env.GITHUB_SHA})`,
+      );
+      if (!gitFetch(project)) {
+        print("Failed to git fetch, unable to check for update.");
+      } else if (gitAtHead(project)) {
         print("Garbo is up to date!", HIGHLIGHT);
-      } else if (releaseSHA === undefined) {
-        print(
-          "Garbo may be out of date, unable to query GitHub for latest version. Maybe run 'git update'?",
-          HIGHLIGHT,
-        );
       } else {
-        print(`Release Version: ${releaseSHA}`);
         print("Garbo is out of date. Please run 'git update'!", "red");
       }
     }
