@@ -32,7 +32,7 @@ import {
   undelay,
   withProperty,
 } from "libram";
-import { Quest } from "grimoire-kolmafia";
+import { getTasks, Quest } from "grimoire-kolmafia";
 import { getAvailableUltraRareZones } from "garbo-lib";
 
 import { Macro } from "../../combat";
@@ -44,8 +44,7 @@ import { createOutfit } from "../../outfit/lib";
 import { meatTargetOutfit } from "../../outfit/target";
 import { wanderingCopytargetsRemaining } from "../../turns";
 
-import { AlternateTask, GarboTask } from "../engine";
-import { getGarboTasks } from "../task";
+import { AlternateTask, FarmingTask } from "../engine";
 import { canContinue } from "./lib";
 import { arrrborDayTasks } from "./arrrborDay";
 import { garboValue } from "../../garboValue";
@@ -316,7 +315,7 @@ const NonBarfTurnTasks: AlternateTask<FarmingContext>[] = [
     ...lavaDogs(() => !willDrunkAdventure()),
     sobriety: "sober",
   },
-  ...getGarboTasks(yachtzeeQuest), // Use NC forces and adventure to get the Yachtzee NC
+  ...getTasks(yachtzeeQuest), // Use NC forces and adventure to get the Yachtzee NC
   {
     name: "Daily Dungeon (drunk)",
     ...dailyDungeon(() => willDrunkAdventure()),
@@ -464,10 +463,7 @@ function nonBarfTurns(): number {
 }
 
 let startedNonBarf: boolean = false;
-export const NonBarfTurnQuest: Quest<
-  GarboTask<FarmingContext>,
-  FarmingContext
-> = {
+export const NonBarfTurnQuest: Quest<FarmingTask> = {
   name: "Non Barf Turn",
   tasks: NonBarfTurnTasks,
   ready: () => {

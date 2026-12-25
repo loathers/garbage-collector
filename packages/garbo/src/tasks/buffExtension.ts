@@ -137,12 +137,12 @@ const PostBuffExtensionTasks: GarboTask[] = [
   // TODO Add Shadow Rift here if we ever grimoirize it
 ];
 
-export const BuffExtensionQuest: Quest<GarboTask, unknown> = {
+export const BuffExtensionQuest: Quest<GarboTask> = {
   name: "Buff Extension",
   tasks: BuffExtensionTasks,
 };
 
-export const PostBuffExtensionQuest: Quest<GarboTask, unknown> = {
+export const PostBuffExtensionQuest: Quest<GarboTask> = {
   name: "Post Buff Extension",
   tasks: PostBuffExtensionTasks,
 };

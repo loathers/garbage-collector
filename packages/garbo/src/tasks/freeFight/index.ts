@@ -1,5 +1,4 @@
-import { OutfitSpec, Quest } from "grimoire-kolmafia";
-import { getGarboTasks } from "../task";
+import { getTasks, OutfitSpec, Quest } from "grimoire-kolmafia";
 import {
   adv1,
   availableAmount,
@@ -1280,21 +1279,15 @@ export function possibleFreeFightQuestTentacleFights(): number {
   );
 }
 
-export function freeFightQuest(): Quest<
-  MappingTask<AdventureContext>,
-  AdventureContext
-> {
+export function freeFightQuest(): Quest<MappingTask<AdventureContext>> {
   return {
     name: "Free Fight",
-    tasks: [...FreeFightTasks, ...getGarboTasks([shadowRiftQuest()])],
+    tasks: [...FreeFightTasks, ...getTasks([shadowRiftQuest()])],
     ready: () => sober() && myAdventures() > 0 && !have($effect`Feeling Lost`),
   };
 }
 
-export function mappingRecoveryQuest(): Quest<
-  MappingTask<AdventureContext>,
-  AdventureContext
-> {
+export function mappingRecoveryQuest(): Quest<MappingTask<AdventureContext>> {
   return {
     name: "Mapping Recovery",
     tasks: [

@@ -235,9 +235,7 @@ function mimicEggDonation(): GarboTask[] {
   ];
 }
 
-export const FreeMimicEggDonationQuest: Delayed<
-  Quest<GarboTask, unknown>
-> = () => ({
+export const FreeMimicEggDonationQuest: Delayed<Quest<GarboTask>> = () => ({
   name: "Free Mimic Egg Donation",
   tasks: [...mimicEggDonation()],
   ready: () =>

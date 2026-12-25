@@ -54,7 +54,7 @@ const TurnGenTasks: GarboTask[] = [
   },
 ];
 
-export const TurnGenQuest: Quest<GarboTask, unknown> = {
+export const TurnGenQuest: Quest<GarboTask> = {
   name: "Turn Gen",
   tasks: TurnGenTasks,
 };

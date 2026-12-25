@@ -30,7 +30,7 @@
   "license": "MIT",
   "dependencies": {
     "garbo-lib": "*",
-    "grimoire-kolmafia": "^0.3.36",
+    "grimoire-kolmafia": "^0.4.0",
     "kolmafia": "^5.29531.0",
     "libram": "^0.11.45"
   },

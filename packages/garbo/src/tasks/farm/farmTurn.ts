@@ -10,7 +10,7 @@ import {
 import { $effect, CrepeParachute } from "libram";
 import { Quest } from "grimoire-kolmafia";
 
-import { GarboTask } from "../engine";
+import { FarmingTask } from "../engine";
 import {
   canContinue,
   shouldCheckParachute,
@@ -66,10 +66,7 @@ export const farmPrepare = (context: FarmingContext) => {
   }
 };
 
-export function FarmTurnQuest(): Quest<
-  GarboTask<FarmingContext>,
-  FarmingContext
-> {
+export function FarmTurnQuest(): Quest<FarmingTask> {
   return {
     name: `${FarmingStrategy.location}`,
     tasks: [

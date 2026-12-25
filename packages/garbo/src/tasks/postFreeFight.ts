@@ -71,7 +71,7 @@ const PostFreeFightTasks: GarboTask[] = [
   },
 ];
 
-export const PostFreeFightQuest: Quest<GarboTask, unknown> = {
+export const PostFreeFightQuest: Quest<GarboTask> = {
   name: "Post Free Fight",
   tasks: PostFreeFightTasks,
 };

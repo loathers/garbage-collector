@@ -782,7 +782,7 @@ const BarfTurnTasks: FarmingTask[] = [
   },
 ];
 
-export const WandererQuest: Quest<FarmingTask, FarmingContext> = {
+export const WandererQuest: Quest<FarmingTask> = {
   name: "Wanderers",
   tasks: BarfTurnTasks,
   completed: () => !canContinue(),

@@ -106,7 +106,7 @@ function getBunnyBanish(): Banish {
   return bunnyBanish;
 }
 
-export const ExtrovermectinSetup: Quest<GarboTask, unknown> = {
+export const ExtrovermectinSetup: Quest<GarboTask> = {
   name: "Extrovermectin Setup",
   ready: () => doingGregFight() && sober(),
   tasks: [

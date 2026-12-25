@@ -867,7 +867,7 @@ const DailyItemTasks: GarboTask[] = [
   },
 ];
 
-export const DailyItemsQuest: Quest<GarboTask, unknown> = {
+export const DailyItemsQuest: Quest<GarboTask> = {
   name: "Daily Items",
   tasks: [...SummonTasks, ...DailyItemTasks],
 };

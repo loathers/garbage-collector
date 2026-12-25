@@ -39,7 +39,7 @@ import { meatMood } from "../../mood";
 import { potionSetup } from "../../potions";
 import { highMeatMonsterCount } from "../../turns";
 
-export const CockroachSetup: Quest<GarboTask, unknown> = {
+export const CockroachSetup: Quest<GarboTask> = {
   name: "Setup Cockroach Target",
   ready: () =>
     doingGregFight() && globalOptions.target === $monster`cockroach` && sober(),
@@ -214,7 +214,7 @@ export const CockroachSetup: Quest<GarboTask, unknown> = {
   ],
 };
 
-export const CockroachFinish: Quest<GarboTask, unknown> = {
+export const CockroachFinish: Quest<GarboTask> = {
   name: "Finish Setup Cockroach Target",
   ready: () =>
     doingGregFight() && globalOptions.target === $monster`cockroach` && sober(),
