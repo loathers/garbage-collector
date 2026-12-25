@@ -74,7 +74,7 @@ export type WandererFactoryOptions = {
   digitzesRemaining?: (turns: number) => number;
   valueOfAdventure?: number;
   takeTurnForProfit?: boolean;
-  canRefractedGaze?: boolean;
+  canRefractedGaze?: Delayed<boolean>;
 };
 
 export type WandererFactory = (
@@ -87,8 +87,9 @@ export type WandererLocation = {
   targets: WandererTarget[];
   value: number;
   peridotMonster: Monster;
-  useRefractedGaze?: boolean;
-  useFeesh?: boolean;
+  useDuplicate: boolean;
+  useRefractedGaze: boolean;
+  useFeesh: boolean;
 };
 
 export const UnlockableZones: UnlockableZone[] = [
@@ -384,9 +385,14 @@ export function wandererTurnsAvailableToday(
     canWanderCache["backup"] && options.digitzesRemaining
       ? options.digitzesRemaining(options.estimatedTurns())
       : 0;
-  const pigSkinnerRay =
-    canWanderCache["backup"] && have($skill`Free-For-All`)
-      ? Math.floor(options.estimatedTurns() / 25)
+  const redRayCooldown = have($skill`Free-For-All`)
+    ? 25
+    : have($skill`Wrath Enthusiast`)
+      ? 100
+      : null;
+  const redRay =
+    canWanderCache.freefight && redRayCooldown
+      ? Math.floor(options.estimatedTurns() / redRayCooldown)
       : 0;
   const yellowRayCooldown = have($skill`Fondeluge`) ? 50 : 100;
   const yellowRay = canWanderCache["yellow ray"]
@@ -405,7 +411,7 @@ export function wandererTurnsAvailableToday(
       ? Math.floor(options.estimatedTurns() / 30)
       : 0;
 
-  return digitize + pigSkinnerRay + yellowRay + wanderers + freeRun;
+  return digitize + redRay + yellowRay + wanderers + freeRun;
 }
 
 const LIMITED_BOFA_DROPS = $items`pocket wish, tattered scrap of paper`;

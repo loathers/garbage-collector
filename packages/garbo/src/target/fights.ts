@@ -14,6 +14,7 @@ import {
   runCombat,
   use,
   userConfirm,
+  useSkill,
   visitUrl,
 } from "kolmafia";
 import { DraggableFight } from "garbo-lib";
@@ -674,7 +675,32 @@ function proceedWithOrb(): boolean {
   return true;
 }
 
+function lustFightsRemaining(): number {
+  const lust = $skill`Lust Enthusiast`;
+  // Mafia reports -1 until it knows the daily limit.
+  return have(lust) && globalOptions.target.copyable
+    ? Math.max(0, lust.dailylimit)
+    : 0;
+}
+
 const conditionalSources = [
+  // Take due wanderers first, then replay the target before another adventure
+  // can change lastCopyableMonster.
+  new CopyTargetFight(
+    "Lust Enthusiast",
+    () =>
+      lustFightsRemaining() > 0 &&
+      get("lastCopyableMonster") === globalOptions.target,
+    lustFightsRemaining,
+    ({ macro, useAuto }) => {
+      const lust = $skill`Lust Enthusiast`;
+      withMacro(macro, () => useSkill(1, lust), useAuto);
+      if (lust.dailylimit > 0) {
+        throw new Error("Lust Enthusiast did not consume its daily cast.");
+      }
+    },
+    { location: $location.none },
+  ),
   new CopyTargetFight(
     "Orb Prediction",
     () =>

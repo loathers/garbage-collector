@@ -79,10 +79,11 @@ import { garboValue } from "../../garboValue";
 import { wanderingCopytargetsRemaining } from "../../turns";
 import { shouldMakeEgg } from "../../resources/chestMimic";
 import {
-  canBullseye,
+  equipmentFreeRedRay,
   guaranteedBullseye,
+  redRayKill,
   safeToAttemptBullseye,
-} from "../../resources/everfullDarts";
+} from "../../resources/redRay";
 import { bestMidnightAvailable } from "../../resources/gingerbread";
 import { shouldFillLatte, tryFillLatte } from "../../resources/latte";
 import { willYachtzee } from "../../resources/yachtzee";
@@ -96,6 +97,28 @@ const isMutant = () => get("_voteMonster") === $monster`terrible mutant`;
 const isSteve = () =>
   get("nextSpookyravenStephenRoom") === $location`The Haunted Laboratory`;
 
+// If our copy target shows up unexpectedly, the free-fight outfit works for
+// non-Meat targets. For Meat targets we'd miss out on Meat Drop bonuses.
+const safeToEncounterRomanticCopy = () =>
+  romanticMonsterImpossible() ||
+  (!targetingMeat() && get("romanticTarget") === globalOptions.target);
+
+function freeKillStrategy(freeKill: Delayed<Macro>) {
+  return new GarboStrategy<FarmingContext>(({ adventure: { wanderTarget } }) =>
+    Macro.if_(
+      globalOptions.target,
+      Macro.meatKill(),
+      Macro.externalIf(
+        wanderTarget?.useRefractedGaze ?? false,
+        Macro.refractedGaze(wanderTarget?.useFeesh ?? false),
+      )
+        .familiarActions()
+        .externalIf(wanderTarget?.useDuplicate ?? false, Macro.duplicate())
+        .step(undelay(freeKill)),
+    ),
+  );
+}
+
 function wanderTask(
   details: Delayed<WanderDetails>,
   spec: Delayed<OutfitSpec>,
@@ -103,7 +126,7 @@ function wanderTask(
     Extract<FarmingTask, { combat: GarboStrategy<FarmingContext> }>,
     "adventure" | "combat" | "outfit" | "do" | "choices" | "spendsTurn"
   > & {
-    combat?: GarboStrategy;
+    combat?: GarboStrategy<FarmingContext>;
     adventure?: FarmingTask["adventure"];
   },
   additionalOutfitOptions: Delayed<FreeFightOutfitMenuOptions> = {},
@@ -112,12 +135,12 @@ function wanderTask(
     adventure: () => undelay(details),
     do: ({ adventure }) => adventure.location,
     choices: ({ adventure }) => adventure.choices,
+    duplicate: ({ adventure }) => adventure.wanderTarget?.useDuplicate ?? false,
     outfit: ({ adventure }) =>
-      freeFightOutfit(
-        adventure,
-        undelay(spec),
-        undelay(additionalOutfitOptions),
-      ),
+      freeFightOutfit(adventure, undelay(spec), {
+        ...undelay(additionalOutfitOptions),
+        duplicate: adventure.wanderTarget?.useDuplicate,
+      }),
     spendsTurn: false,
     combat: new GarboStrategy(() => Macro.basicCombat()),
     ...base,
@@ -428,16 +451,9 @@ const BarfTurnTasks: FarmingTask[] = [
     {},
     {
       name: "Cheese Wizard Fondeluge",
-      ready: () => have($skill`Fondeluge`) && romanticMonsterImpossible(),
+      ready: () => have($skill`Fondeluge`) && safeToEncounterRomanticCopy(),
       completed: () => have($effect`Everything Looks Yellow`),
-      combat: new GarboStrategy(() =>
-        Macro.if_(globalOptions.target, Macro.meatKill())
-          .refractedGaze()
-          .familiarActions()
-          .duplicate()
-          .skill($skill`Fondeluge`),
-      ),
-      duplicate: true,
+      combat: freeKillStrategy(Macro.skill($skill`Fondeluge`)),
       sobriety: "sober",
     },
     { everythingLooks: true },
@@ -447,17 +463,10 @@ const BarfTurnTasks: FarmingTask[] = [
     { shirt: $items`Jurassic Parka`, modes: { parka: "dilophosaur" } },
     {
       name: "Spit Acid",
-      ready: () => have($item`Jurassic Parka`) && romanticMonsterImpossible(),
+      ready: () => have($item`Jurassic Parka`) && safeToEncounterRomanticCopy(),
       completed: () => have($effect`Everything Looks Yellow`),
-      combat: new GarboStrategy(() =>
-        Macro.if_(globalOptions.target, Macro.meatKill())
-          .refractedGaze()
-          .familiarActions()
-          .duplicate()
-          .skill($skill`Spit jurassic acid`),
-      ),
+      combat: freeKillStrategy(Macro.skill($skill`Spit jurassic acid`)),
       sobriety: "sober",
-      duplicate: true,
     },
     { everythingLooks: true },
   ),
@@ -474,13 +483,9 @@ const BarfTurnTasks: FarmingTask[] = [
         have($item`Sheriff pistol`) &&
         have($item`Sheriff badge`) &&
         have($item`Sheriff moustache`) &&
-        romanticMonsterImpossible(),
+        safeToEncounterRomanticCopy(),
       completed: () => get("_assertYourAuthorityCast") >= 3,
-      combat: new GarboStrategy(() =>
-        Macro.if_(globalOptions.target, Macro.meatKill())
-          .familiarActions()
-          .skill($skill`Assert your Authority`),
-      ),
+      combat: freeKillStrategy(Macro.skill($skill`Assert your Authority`)),
       sobriety: "sober",
     },
   ),
@@ -488,17 +493,12 @@ const BarfTurnTasks: FarmingTask[] = [
     "freefight",
     {},
     {
-      name: "Pig Skinner Free-For-All",
-      ready: () => have($skill`Free-For-All`) && romanticMonsterImpossible(),
+      name: "Free-For-All or Wrath Enthusiast",
+      ready: () =>
+        equipmentFreeRedRay() !== null && safeToEncounterRomanticCopy(),
       completed: () => have($effect`Everything Looks Red`),
-      combat: new GarboStrategy(() =>
-        Macro.if_(globalOptions.target, Macro.meatKill())
-          .refractedGaze()
-          .familiarActions()
-          .skill($skill`Free-For-All`),
-      ),
+      combat: freeKillStrategy(() => Macro.tryHaveSkill(equipmentFreeRedRay())),
       sobriety: "sober",
-      duplicate: true,
     },
     { everythingLooks: true },
   ),
@@ -518,17 +518,16 @@ const BarfTurnTasks: FarmingTask[] = [
     }),
     {
       name: "Darts: Bullseye",
-      ready: safeToAttemptBullseye,
-      completed: () => !canBullseye(),
-      combat: new GarboStrategy(() =>
-        Macro.if_(globalOptions.target, Macro.meatKill())
-          .familiarActions()
-          .skill($skill`Darts: Aim for the Bullseye`)
+      ready: () =>
+        redRayKill() === $skill`Darts: Aim for the Bullseye` &&
+        safeToEncounterRomanticCopy(),
+      completed: () => have($effect`Everything Looks Red`),
+      combat: freeKillStrategy(
+        Macro.skill($skill`Darts: Aim for the Bullseye`)
           .trySkill($skill`Spring Away`)
           .trySkill($skill`Blow the Green Candle!`),
       ),
       sobriety: "sober",
-      duplicate: true,
     },
     () => {
       const bullseyeChance = EverfullDarts.bullseyeChance();
@@ -544,15 +543,12 @@ const BarfTurnTasks: FarmingTask[] = [
     {},
     {
       name: "Heavy Rains Lightning Strike",
-      ready: () => have($skill`Lightning Strike`) && myLightning() >= 20,
+      ready: () =>
+        have($skill`Lightning Strike`) &&
+        myLightning() >= 20 &&
+        safeToEncounterRomanticCopy(),
       completed: () => myLightning() < 20,
-      combat: new GarboStrategy(() =>
-        Macro.if_(globalOptions.target, Macro.meatKill())
-          .refractedGaze()
-          .familiarActions()
-          .skill($skill`Lightning Strike`),
-      ),
-      duplicate: true,
+      combat: freeKillStrategy(Macro.skill($skill`Lightning Strike`)),
       sobriety: "sober",
     },
   ),
@@ -561,16 +557,9 @@ const BarfTurnTasks: FarmingTask[] = [
     {},
     {
       name: "Shocking Lick",
-      ready: () => romanticMonsterImpossible(),
+      ready: safeToEncounterRomanticCopy,
       completed: () => get("shockingLickCharges") === 0,
-      combat: new GarboStrategy(() =>
-        Macro.if_(globalOptions.target, Macro.meatKill())
-          .refractedGaze()
-          .familiarActions()
-          .duplicate()
-          .skill($skill`Shocking Lick`),
-      ),
-      duplicate: true,
+      combat: freeKillStrategy(Macro.skill($skill`Shocking Lick`)),
       sobriety: "sober",
     },
   ),

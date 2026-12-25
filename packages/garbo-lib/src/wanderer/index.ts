@@ -18,9 +18,11 @@ import {
   Delayed,
   get,
   getActiveEffects,
+  have,
   maxBy,
   MonodentOfTheSea,
   PeridotOfPeril,
+  SourceTerminal,
   sum,
   sumNumbers,
   undelay,
@@ -78,53 +80,47 @@ export function addWanderFactory(factory: WandererFactory): void {
   if (!wanderFactories.includes(factory)) wanderFactories.push(factory);
 }
 
-function zoneAverageMonsterValue(
-  location: Location,
-  monsterBonusValues: Map<Monster, number>,
-  monsterItemValues: Map<Monster, number>,
-): number {
-  const rates = appearanceRates(location, true);
-  const averageBonusValue = averageMonsterValue(monsterBonusValues, rates);
-  const averageItemValue = averageMonsterValue(monsterItemValues, rates);
-  return averageBonusValue + averageItemValue;
+function availableDuplicateFactor(): number {
+  const canDuplicate =
+    SourceTerminal.have() && SourceTerminal.duplicateUsesRemaining() > 0;
+  const canMctwist = have($item`pro skateboard`) && !get("_epicMcTwistUsed");
+  return 2 ** [canDuplicate, canMctwist].filter(Boolean).length;
 }
 
-function targetedMonsterValue(
-  monsterBonusValues: Map<Monster, number>,
-  monsterItemValues: Map<Monster, number>,
-): [Monster, number] {
-  const monsterTotalValue = new Map(monsterBonusValues);
-  addMaps(monsterTotalValue, monsterItemValues);
-  const availableMonsters = [...monsterTotalValue.entries()].filter(
+function monsterValues(
+  { monsterBonusValues, monsterItemValues }: ZoneData,
+  duplicateFactor: number,
+  {
+    useDuplicate,
+    useRefractedGaze,
+    useFeesh,
+  }: Pick<WandererLocation, "useDuplicate" | "useRefractedGaze" | "useFeesh">,
+): Map<Monster, number> {
+  const values = new Map(monsterBonusValues);
+  const factor = useDuplicate ? duplicateFactor : 1;
+  const totalItems = useRefractedGaze
+    ? sumNumbers([...monsterItemValues.values()])
+    : 0;
+  for (const [monster, items] of monsterItemValues) {
+    if (useFeesh && MonodentOfTheSea.canFishify(monster)) {
+      // Some fish is copyable and gets the entire zone's drop table.
+      values.set(monster, totalItems * factor);
+      continue;
+    }
+    // Duplicate applies to the monster we fight, even when the items come from others.
+    const rolls = monster.attributes.includes("NOCOPY") ? 1 : factor;
+    const drops = useRefractedGaze ? totalItems - items : items;
+    values.set(monster, (monsterBonusValues.get(monster) ?? 0) + drops * rolls);
+  }
+  return values;
+}
+
+function targetedMonsterValue(values: Map<Monster, number>): [Monster, number] {
+  const availableMonsters = [...values.entries()].filter(
     ([m]) => !UNPERIDOTABLE_MONSTERS.has(m),
   );
   if (availableMonsters.length === 0) return [$monster.none, 0];
   return maxBy(availableMonsters, 1);
-}
-
-function zoneRefractedGazeValue(
-  location: Location,
-  monsterBonusValues: Map<Monster, number>,
-  monsterItemValues: Map<Monster, number>,
-): { withFeesh: number; noFeesh: number } {
-  const totalItemValue = sumNumbers([...monsterItemValues.values()]);
-  // If we aren't using Feesh, we will get bonuses from one monster, but lose the items from that monster
-  const rates = appearanceRates(location, true);
-  const averageBonusValue = averageMonsterValue(monsterBonusValues, rates);
-  const averageItemValue = averageMonsterValue(monsterItemValues, rates);
-  const noFeesh = totalItemValue - averageItemValue + averageBonusValue;
-  // Monsters that cannot become fish still contribute the ordinary Gaze value.
-  const unconvertedRates = Object.fromEntries(
-    Object.entries(rates).map(([name, rate]) => [
-      name,
-      MonodentOfTheSea.canFishify(Monster.get(name)) ? 0 : rate,
-    ]),
-  );
-  const withFeesh =
-    totalItemValue -
-    averageMonsterValue(monsterItemValues, unconvertedRates) +
-    averageMonsterValue(monsterBonusValues, unconvertedRates);
-  return { withFeesh, noFeesh };
 }
 
 type ZoneData = {
@@ -140,46 +136,6 @@ function updateZoneData(zoneData: ZoneData, wanderer: WandererTarget) {
   addMaps(zoneData.monsterBonusValues, wanderer.monsterBonusValues);
   addMaps(zoneData.monsterItemValues, wanderer.monsterItemValues);
   zoneData.zoneValue += wanderer.zoneValue;
-}
-
-function determineWandererLocationInfo(
-  shouldRefract: boolean,
-  shouldFeesh: boolean,
-  shouldPeridot: boolean,
-  bestMonsterCandidate: Monster,
-  monsterTargetedValue: number,
-  monsterAverageValue: number,
-  refractedGazeValue: number,
-): {
-  bestMonster: Monster;
-  monsterValue: number;
-  shouldBcz: boolean;
-  shouldFeesh: boolean;
-} {
-  if (shouldRefract) {
-    return {
-      bestMonster: $monster.none,
-      monsterValue: refractedGazeValue,
-      shouldBcz: true,
-      shouldFeesh,
-    };
-  }
-
-  if (shouldPeridot) {
-    return {
-      bestMonster: bestMonsterCandidate,
-      monsterValue: monsterTargetedValue,
-      shouldBcz: false,
-      shouldFeesh: false,
-    };
-  }
-
-  return {
-    bestMonster: $monster.none,
-    monsterValue: monsterAverageValue,
-    shouldBcz: false,
-    shouldFeesh: false,
-  };
 }
 
 function bestWander(
@@ -214,71 +170,67 @@ function bestWander(
     }
   }
 
-  // Determine combined values, and whether best forced target is better than the best average location drops
-  const locationMonsterValues = new Map<Location, WandererLocation>();
-  for (const [
-    location,
-    { targets, zoneValue, monsterBonusValues, monsterItemValues },
-  ] of locationValues) {
-    const monsterAverageValue = zoneAverageMonsterValue(
-      location,
-      monsterBonusValues,
-      monsterItemValues,
-    );
-    const { withFeesh, noFeesh } = zoneRefractedGazeValue(
-      location,
-      monsterBonusValues,
-      monsterItemValues,
-    );
-    const shouldFeeshCandidate = MonodentOfTheSea.have() && withFeesh > noFeesh;
+  const candidates: WandererLocation[] = [];
+  const yellowRay = type === "yellow ray";
+  const canRefract =
+    (type === "freefight" || yellowRay) && undelay(options.canRefractedGaze);
+  const duplicateFactor =
+    yellowRay || canRefract ? availableDuplicateFactor() : 1;
+  const canFishify = canRefract && MonodentOfTheSea.have();
 
-    const refractedGazeValue =
-      options.canRefractedGaze && type !== "conditional freefight"
-        ? shouldFeeshCandidate
-          ? withFeesh
-          : noFeesh
-        : 0;
-
-    const [bestMonsterCandidate, monsterTargetedValue] = targetedMonsterValue(
-      monsterBonusValues,
-      monsterItemValues,
-    );
-
-    const shouldRefract =
-      refractedGazeValue > monsterAverageValue &&
-      refractedGazeValue > monsterTargetedValue;
-
-    const shouldPeridot =
-      PeridotOfPeril.canImperil(location) &&
-      !shouldRefract &&
-      monsterTargetedValue > monsterAverageValue;
-
-    const { bestMonster, monsterValue, shouldBcz, shouldFeesh } =
-      determineWandererLocationInfo(
-        shouldRefract,
-        shouldFeeshCandidate,
-        shouldPeridot,
-        bestMonsterCandidate,
-        monsterTargetedValue,
-        monsterAverageValue,
-        refractedGazeValue,
-      );
-
-    locationMonsterValues.set(location, {
+  for (const [location, zone] of locationValues) {
+    const { targets, zoneValue } = zone;
+    const rates = appearanceRates(location, true);
+    const ordinary = {
+      useDuplicate: yellowRay,
+      useRefractedGaze: false,
+      useFeesh: false,
+    };
+    const values = monsterValues(zone, duplicateFactor, ordinary);
+    candidates.push({
       location,
       targets,
-      peridotMonster: bestMonster,
-      value: zoneValue + monsterValue,
-      useRefractedGaze: shouldBcz,
-      useFeesh: shouldFeesh,
+      ...ordinary,
+      peridotMonster: $monster.none,
+      value: zoneValue + averageMonsterValue(values, rates),
     });
+
+    if (PeridotOfPeril.canImperil(location)) {
+      const [peridotMonster, value] = targetedMonsterValue(values);
+      if (peridotMonster !== $monster.none) {
+        candidates.push({
+          location,
+          targets,
+          ...ordinary,
+          peridotMonster,
+          value: zoneValue + value,
+        });
+      }
+    }
+
+    if (!canRefract || zone.monsterItemValues.size === 0) continue;
+    for (const useFeesh of canFishify ? [false, true] : [false]) {
+      const refracted = {
+        useDuplicate: true,
+        useRefractedGaze: true,
+        useFeesh,
+      };
+      const drops = monsterValues(zone, duplicateFactor, refracted);
+      candidates.push({
+        location,
+        targets,
+        ...refracted,
+        peridotMonster: $monster.none,
+        value: zoneValue + averageMonsterValue(drops, rates),
+      });
+    }
   }
 
-  if (locationMonsterValues.size === 0) {
+  if (candidates.length === 0) {
     throw "Could not determine a wander target!";
   }
 
-  return maxBy([...locationMonsterValues.values()], "value");
+  return maxBy(candidates, "value");
 }
 
 /**
@@ -336,8 +288,9 @@ function wanderWhere(
       familiar: candidate.targets.find((t) => t.name.includes(`Cookbookbat`))
         ? $familiar`Cookbookbat`
         : $familiar`none`,
-      useRefractedGaze: candidate.useRefractedGaze ?? false,
-      useFeesh: candidate.useFeesh ?? false,
+      useDuplicate: candidate.useDuplicate,
+      useRefractedGaze: candidate.useRefractedGaze,
+      useFeesh: candidate.useFeesh,
     };
   }
 }
@@ -352,6 +305,7 @@ export type WanderResult = {
   location: Location;
   peridotMonster: Monster;
   familiar: Familiar;
+  useDuplicate: boolean;
   useRefractedGaze: boolean;
   useFeesh: boolean;
 };
