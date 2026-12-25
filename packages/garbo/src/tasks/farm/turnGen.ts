@@ -1,12 +1,6 @@
-import {
-  eat,
-  inebrietyLimit,
-  maximize,
-  myAdventures,
-  myInebriety,
-  use,
-} from "kolmafia";
+import { eat, inebrietyLimit, myAdventures, myInebriety, use } from "kolmafia";
 import { $item, $skill, DesignerSweatpants } from "libram";
+import { maximizeMp } from "../../outfit/modifiers";
 import { GarboTask } from "../engine";
 import { Quest } from "grimoire-kolmafia";
 import { globalOptions } from "../../config";
@@ -18,7 +12,7 @@ const TurnGenTasks: GarboTask[] = [
     name: "Sausage",
     ready: () => myAdventures() <= 1 + globalOptions.saveTurns,
     completed: () => howManySausagesCouldIEat() === 0,
-    prepare: () => maximize("MP", false),
+    prepare: maximizeMp,
     do: () => eat(howManySausagesCouldIEat(), $item`magical sausage`),
     spendsTurn: false,
   },

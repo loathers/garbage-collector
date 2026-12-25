@@ -23,7 +23,6 @@ import {
   itemAmount,
   Location,
   mallPrice,
-  maximize,
   Monster,
   myAdventures,
   myClass,
@@ -120,6 +119,7 @@ import { safeRestore } from "./restore";
 import { freeFightMood, meatMood } from "./mood";
 import { freeFightOutfit, FreeFightOutfitMenuOptions } from "./outfit/free";
 import { toSpec } from "./outfit/lib";
+import { maximizeMp } from "./outfit/modifiers";
 import { meatTargetOutfit } from "./outfit/target";
 import postCombatActions from "./post";
 import { bathroomFinance, potionSetup } from "./potions";
@@ -209,7 +209,7 @@ const secondChainMacro = () =>
 function meatTargetSetup() {
   setLocation($location`Friar Ceremony Location`);
   potionSetup(false);
-  maximize("MP", false);
+  maximizeMp();
   meatMood({ urKels: true, meat: targetMeat() }).execute(
     highMeatMonsterCount(),
   );
@@ -340,7 +340,7 @@ export function dailyFights(): void {
           macro: secondChainMacro,
           goalMaximize: (spec: OutfitSpec) =>
             Outfit.from(
-              { ...spec, modifier: ["Familiar Weight"] },
+              { ...spec, modifier: { "Familiar Weight": 1 } },
               new Error(`Unable to build outfit for weight chain!`),
             ).dress(),
         },
@@ -658,7 +658,7 @@ const priorityFreeRunFightSources = [
       spec: {
         familiar: $familiar`Patriotic Eagle`,
         famequip: $items`little bitty bathysphere, das boot`,
-        modifier: ["ML 100 Max", "-Familiar Weight"],
+        modifier: { "Monster Level": { max: 100 }, "Familiar Weight": -1 },
         avoid: $items`Drunkula's wineglass`,
       },
       location: canAdventure($location`Barf Mountain`)
@@ -759,7 +759,7 @@ const freeRunFightSources = [
         if (BatWings.swoopsRemaining() > 0) {
           spec.equip?.push($item`bat wings`);
         }
-        spec.modifier = zone?.maximize ?? [];
+        spec.modifier = zone?.maximize;
         return spec;
       },
       location: () => getBestItemStealZone()?.location ?? $location.none,
@@ -1021,7 +1021,7 @@ const freeRunFightSources = [
           spec.equip?.push(bestPickpocketItem);
         }
         if (canPickPocket || bestPickpocketItem) {
-          spec.modifier = [`${pickPocketValue} Pickpocket Chance`];
+          spec.modifier = { "Pickpocket Chance": pickPocketValue };
         }
 
         return spec;

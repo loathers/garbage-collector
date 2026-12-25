@@ -43,7 +43,8 @@ export const yachtzeeQuest: Quest<AlternateTask<FarmingContext>>[] = [
           const outfit = new Outfit();
           const overdrunk = !sober();
           const yachtzeeFamiliar = bestYachtzeeFamiliar();
-          outfit.modifier.push("20 Meat Drop", "-tie");
+          outfit.modifierMap["Meat Drop"] = 20;
+          outfit.modifier.push("-tie");
           if (
             !(
               yachtzeeFamiliar.underwater ||
@@ -51,7 +52,7 @@ export const yachtzeeQuest: Quest<AlternateTask<FarmingContext>>[] = [
               have($effect`Wet Willied`)
             )
           ) {
-            outfit.modifier.push("underwater familiar");
+            outfit.modifierMap["Underwater Familiar"] = true;
           }
           outfit.equip(getBestWaterBreathingEquipment(maximumYachtzees()).item);
           outfit.equip(bestFamUnderwaterGear(yachtzeeFamiliar));

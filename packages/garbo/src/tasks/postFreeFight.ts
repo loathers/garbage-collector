@@ -54,7 +54,7 @@ const PostFreeFightTasks: GarboTask[] = [
     do: () => useSkill(1, $skill`Bind Lasagmbie`),
     outfit: (): OutfitSpec => {
       if (myMaxmp() >= 200) return {};
-      return { modifier: "MP" };
+      return { modifier: { "Maximum MP": 1 } };
     },
     prepare: () => restoreMp(200),
     spendsTurn: false,

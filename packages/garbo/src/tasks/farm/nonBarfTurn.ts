@@ -126,11 +126,12 @@ function lavaDogs(additionalReady: () => boolean) {
         return createOutfit(adventure.location);
       }
       const avoid = $items`carnivorous potted plant, mutant crown, mutant arm, mutant legs, shield of the Skeleton Lord`;
-      const weapon = have($item`June cleaver`) ? $item`June cleaver` : [];
-      const modifier = ["Muscle"];
-      if (!have($item`June cleaver`)) modifier.push(`-7 Monster Level`);
-
-      return freeFightOutfit(adventure, { modifier, weapon, avoid });
+      const haveCleaver = have($item`June cleaver`);
+      return freeFightOutfit(adventure, {
+        modifier: { Muscle: 1, "Monster Level": haveCleaver ? undefined : -7 },
+        weapon: haveCleaver ? $item`June cleaver` : [],
+        avoid,
+      });
     },
     combat: new GarboStrategy<FarmingContext>(() => Macro.kill()),
     turns: () => clamp(7 - $location`The Bubblin' Caldera`.turnsSpent, 0, 7),

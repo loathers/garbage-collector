@@ -74,7 +74,7 @@ export const ThesisTask = {
   outfit: () =>
     freeFightOutfit(
       molemanReady() ? $monster`Moleman` : thesisPlan().location,
-      { modifier: ["100 Muscle"], familiar: $familiar`Pocket Professor` },
+      { modifier: { Muscle: 100 }, familiar: $familiar`Pocket Professor` },
     ),
   prepare: () => {
     const { location, muscle } = thesisPlan();

@@ -85,7 +85,7 @@ export const specialFamiliarOutfits = new Map<Familiar, SpecialFamiliarOutfit>([
     {
       configureOutfit: (outfit) => {
         if ($familiar`Chest Mimic`.experience < 550) {
-          outfit.modifier.push(`${mimicExperienceValue()} Familiar Experience`);
+          outfit.modifierMap["Familiar Experience"] ??= mimicExperienceValue();
         }
       },
       extraValue: ({ famexp }) => famexp * mimicExperienceValue(),

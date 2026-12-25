@@ -43,7 +43,11 @@ function burnMp() {
 }
 
 const MP_OUTFIT = {
-  modifier: ["MP", "+switch disembodied hand", "+switch left-hand man"],
+  modifier: [
+    { "Maximum MP": 1 },
+    "+switch disembodied hand",
+    "+switch left-hand man",
+  ],
 };
 
 const BuffExtensionTasks: GarboTask[] = [
