@@ -371,7 +371,7 @@ export function checkGithubVersion(): void {
         `Local Version: ${gitInfo(project).commit} (built from ${process.env.GITHUB_REF_NAME}@${process.env.GITHUB_SHA})`,
       );
       if (!gitFetch(project)) {
-        print("Failed to git fetch, unable to check for update.");
+        print("Failed to git fetch, unable to check for update.", "red");
       } else if (gitAtHead(project)) {
         print("Garbo is up to date!", HIGHLIGHT);
       } else {
