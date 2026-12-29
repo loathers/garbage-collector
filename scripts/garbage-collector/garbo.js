@@ -20549,24 +20549,20 @@ function howManySausagesCouldIEat() {
 }
 
 /**
- * Compares the local version of Garbo against the most recent release branch, printing results to the CLI
+ * Fetches the local Garbo checkout and compares it against its release branch, printing results to the CLI
  */
 function checkGithubVersion() {
   {
-    var localSHA = kolmafia.gitInfo("loathers-garbage-collector-release").commit || kolmafia.gitInfo("Loathing-Associates-Scripting-Society-garbage-collector-release").commit;
-    var gitData = kolmafia.visitUrl(`https://api.github.com/repos/${"loathers/garbage-collector"}/branches`);
-    if (!gitData) kolmafia.print("Failed to reach github!");else {
-      var _gitBranches$find;
-      // Query GitHub for latest release commit
-      var gitBranches = JSON.parse(gitData);
-      var releaseSHA = (_gitBranches$find = gitBranches.find(branchInfo => branchInfo.name === "release")) === null || _gitBranches$find === void 0 || (_gitBranches$find = _gitBranches$find.commit) === null || _gitBranches$find === void 0 ? void 0 : _gitBranches$find.sha;
-      kolmafia.print(`Local Version: ${localSHA} (built from ${"main"}@${"eace0dcac03decd2856224cd459dc018b30261cf"})`);
-      if (releaseSHA === localSHA) {
+    var project = ["loathers-garbage-collector-release", "Loathing-Associates-Scripting-Society-garbage-collector-release"].find(name => kolmafia.gitExists(name));
+    if (!project) {
+      kolmafia.print("Garbo was not installed with git, unable to check for update.", HIGHLIGHT);
+    } else {
+      kolmafia.print(`Local Version: ${kolmafia.gitInfo(project).commit} (built from ${"main"}@${"a232f14e1e22e6235aaaf2ea4626e517bd9a5eb6"})`);
+      if (!kolmafia.gitFetch(project)) {
+        kolmafia.print("Failed to git fetch, unable to check for update.", "red");
+      } else if (kolmafia.gitAtHead(project)) {
         kolmafia.print("Garbo is up to date!", HIGHLIGHT);
-      } else if (releaseSHA === undefined) {
-        kolmafia.print("Garbo may be out of date, unable to query GitHub for latest version. Maybe run 'git update'?", HIGHLIGHT);
       } else {
-        kolmafia.print(`Release Version: ${releaseSHA}`);
         kolmafia.print("Garbo is out of date. Please run 'git update'!", "red");
       }
     }
@@ -36305,7 +36301,7 @@ function defaultTarget() {
 }
 function main() {
   var argString = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : "";
-  sinceKolmafiaRevision(29531);
+  sinceKolmafiaRevision(29564);
   checkGithubVersion();
   fillArgs(argString);
   // Instant returns placed before visiting anything.
