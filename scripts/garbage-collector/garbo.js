@@ -18710,7 +18710,7 @@ function isQuickCombat() {
 }
 
 /** Reward data maintained by tools/updateSocp.mts. */
-// SoCP drop list updated 26 December 2026
+// SoCP drop list updated 31 December 2026
 var dailySpecials = {
   "Five": {
     "min": 10,
@@ -18730,7 +18730,7 @@ var dailySpecials = {
   "Two": {
     "min": 1501,
     "max": 2500,
-    "items": ["A Crimbo Carol, Ch. 1", "A Crimbo Carol, Ch. 2", "A Crimbo Carol, Ch. 3", "A Crimbo Carol, Ch. 4", "A Crimbo Carol, Ch. 5", "A Crimbo Carol, Ch. 6", "CRIMBCO Employee Handbook (chapter 1)", "CRIMBCO Employee Handbook (chapter 2)", "CRIMBCO Employee Handbook (chapter 3)", "CRIMBCO Employee Handbook (chapter 4)", "CRIMBCO Employee Handbook (chapter 5)", "Hanukkimbo dreidl", "Jackass Plumber home game", "Lil' Snowball Factory", "Mini-Crimbot crate", "The Big Book of Communism", "Trivial Avocations board game", "barrel-aged eggnog", "deactivated mini-Trainbot", "deluxe fax machine", "festive egg sac", "pet anchor", "pet bad vibe", "portable photocopier", "robotronic egg", "sturdy Crimbo crate", "warehouse key", "yule pup", "Lump-Stacking for Beginners", "The Spirit of Giving", "tropical wrapping paper"]
+    "items": ["A Crimbo Carol, Ch. 1", "A Crimbo Carol, Ch. 2", "A Crimbo Carol, Ch. 3", "A Crimbo Carol, Ch. 4", "A Crimbo Carol, Ch. 5", "A Crimbo Carol, Ch. 6", "CRIMBCO Employee Handbook (chapter 1)", "CRIMBCO Employee Handbook (chapter 2)", "CRIMBCO Employee Handbook (chapter 3)", "CRIMBCO Employee Handbook (chapter 4)", "CRIMBCO Employee Handbook (chapter 5)", "Hanukkimbo dreidl", "Jackass Plumber home game", "Lil' Snowball Factory", "Mini-Crimbot crate", "The Big Book of Communism", "Trivial Avocations board game", "barrel-aged eggnog", "deactivated mini-Trainbot", "deluxe fax machine", "festive egg sac", "pet anchor", "pet bad vibe", "portable photocopier", "robotronic egg", "sturdy Crimbo crate", "warehouse key", "yule pup", "Lump-Stacking for Beginners", "The Spirit of Giving", "tropical wrapping paper", "The Night Before Crimbo, Ch. 1"]
   },
   "One": {
     "min": 2501,
@@ -20557,7 +20557,7 @@ function checkGithubVersion() {
     if (!project) {
       kolmafia.print("Garbo was not installed with git, unable to check for update.", HIGHLIGHT);
     } else {
-      kolmafia.print(`Local Version: ${kolmafia.gitInfo(project).commit} (built from ${"main"}@${"a232f14e1e22e6235aaaf2ea4626e517bd9a5eb6"})`);
+      kolmafia.print(`Local Version: ${kolmafia.gitInfo(project).commit} (built from ${"main"}@${"040afea023cf932cd2d9a72bfb697bb35a24ada8"})`);
       if (!kolmafia.gitFetch(project)) {
         kolmafia.print("Failed to git fetch, unable to check for update.", "red");
       } else if (kolmafia.gitAtHead(project)) {
