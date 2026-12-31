@@ -153,14 +153,11 @@ export function applyDropValues(
     maximumItemDrop,
   }: { winWeight?: number; maximumItemDrop?: number } = {},
 ): void {
-  // Libram sorts objectives, so avoid competing with explicit task weights.
-  if (!outfit.modifier.some((modifier) => /\bmeat drop\b/i.test(modifier))) {
-    outfit.modifier.push(`${meatDropValue * winWeight} Meat Drop`);
-  }
-  if (!outfit.modifier.some((modifier) => /\bitem drop\b/i.test(modifier))) {
-    const cap = maximumItemDrop === undefined ? "" : ` ${maximumItemDrop} Max`;
-    outfit.modifier.push(`${itemDropValue * winWeight} Item Drop${cap}`);
-  }
+  outfit.modifierMap["Meat Drop"] ??= meatDropValue * winWeight;
+  outfit.modifierMap["Item Drop"] ??= {
+    weight: itemDropValue * winWeight,
+    max: maximumItemDrop,
+  };
   outfit.modifier.push("-tie");
 }
 

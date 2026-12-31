@@ -52,7 +52,10 @@ function sandwormSpec(spec: OutfitSpec = {}): OutfitSpec {
   );
 
   const itemDropBonus = (0.1 / 10000) * garboValue($item`spice melange`);
-  outfit.modifier.push(`${itemDropBonus.toFixed(2)} Item Drop 10000 max`);
+  outfit.modifierMap["Item Drop"] = {
+    weight: Number(itemDropBonus.toFixed(2)),
+    max: 10000,
+  };
 
   if (
     have($item`January's Garbage Tote`) &&
@@ -409,7 +412,7 @@ function drumMachineWorthIt(): boolean {
   return drumMachineROI() > 0;
 }
 
-export const FreeGiantSandwormQuest: Quest<GarboTask, unknown> = {
+export const FreeGiantSandwormQuest: Quest<GarboTask> = {
   name: "Free Giant Sandworm",
   tasks: SandwormTasks,
   ready: () => sober() && hasWorms(),

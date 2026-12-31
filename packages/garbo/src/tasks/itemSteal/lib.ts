@@ -1,3 +1,4 @@
+import type { OutfitModifiers } from "grimoire-kolmafia";
 import {
   canAdventure,
   isBanished,
@@ -34,19 +35,18 @@ export type ItemStealZone = {
   location: Location;
   monster: Monster | Monster[];
   dropRate: number;
-  maximize: string[];
+  maximize?: OutfitModifiers;
   requireMapTheMonsters: boolean; // When a zone has a choice we want to avoid
   isOpen: () => boolean;
   openCost: () => number;
-  preReq: () => void;
+  preReq: (() => void) | null;
 };
-export const itemStealZones = [
+export const itemStealZones: ItemStealZone[] = [
   {
     location: $location`The Deep Dark Jungle`,
     monster: $monster`smoke monster`,
     item: $item`transdermal smoke patch`,
     dropRate: 1,
-    maximize: [],
     requireMapTheMonsters: false,
     // Hertz Locker is a turn-taking superlikely after 40-50 turns that beats Map the Monsters
     isOpen: () =>
@@ -62,7 +62,6 @@ export const itemStealZones = [
     monster: $monster`ice bartender`,
     item: $item`perfect ice cube`,
     dropRate: 1,
-    maximize: [],
     requireMapTheMonsters: false,
     isOpen: () => realmAvailable("cold"),
     openCost: () => 0,
@@ -73,7 +72,7 @@ export const itemStealZones = [
     monster: $monster`bookbat`,
     item: $item`tattered scrap of paper`,
     dropRate: 1,
-    maximize: ["99 monster level 100 max"], // Bookbats need up to +100 ML to survive the polar vortices
+    maximize: { "Monster Level": { weight: 99, max: 100 } }, // Bookbats need up to +100 ML to survive the polar vortices
     requireMapTheMonsters: false,
     isOpen: () => have($item`[7302]Spookyraven library key`),
     openCost: () => 0,
@@ -84,7 +83,7 @@ export const itemStealZones = [
     monster: $monster`toothless mastiff bitch`,
     item: $item`disintegrating spiky collar`,
     dropRate: 1,
-    maximize: ["99 muscle 100 max"], // Ensure mastiff is at least 100 hp
+    maximize: { Muscle: { weight: 99, max: 100 } }, // Ensure mastiff is at least 100 hp
     requireMapTheMonsters: false,
     isOpen: () => true,
     openCost: () =>
@@ -108,7 +107,7 @@ export const itemStealZones = [
     monster: $monsters`bearpig topiary animal, elephant (meatcar?) topiary animal, spider (duck?) topiary animal`,
     item: $item`rusty hedge trimmers`,
     dropRate: 0.5,
-    maximize: ["99 monster level 11 max"], // Topiary animals need an extra 11 HP to survive polar vortices
+    maximize: { "Monster Level": { weight: 99, max: 11 } }, // Topiary animals need an extra 11 HP to survive polar vortices
     requireMapTheMonsters: false,
     isOpen: () =>
       myLevel() >= 9 &&
@@ -123,7 +122,7 @@ export const itemStealZones = [
     item: $item`stone wool`,
     requireMapTheMonsters: true,
     dropRate: 1,
-    maximize: ["99 monster level 100 max"], // Sheeps need up to +100 ML to survive the polar vortices
+    maximize: { "Monster Level": { weight: 99, max: 100 } }, // Sheeps need up to +100 ML to survive the polar vortices
     isOpen: () => get("lastTempleUnlock") === myAscensions(),
     openCost: () => 0,
     preReq: null,
@@ -140,7 +139,7 @@ export const itemStealZones = [
       preReq: null,
     }),
   ),
-] as ItemStealZone[];
+];
 
 export function getBestItemStealZone(
   canMapMonster = Cartography.availableMaps() > 0 ||

@@ -559,9 +559,7 @@ export function toyCupidBow(
   // After the drop, only the bow's familiar experience can justify wearing it.
   if (
     ToyCupidBow.doneToday(familiar) &&
-    (!outfit.modifier.some((modifier) =>
-      /familiar exp|famexp/i.test(modifier),
-    ) ||
+    (outfit.modifierMap["Familiar Experience"] === undefined ||
       ToyCupidBow.turnsLeft() >= 5)
   ) {
     return new Map();

@@ -44,7 +44,7 @@ export const embezzlerFightTask = {
   turns: 0, // Turns spent are tracked by the lucky sources
 } as const satisfies AlternateTask;
 
-export const EmbezzlerFightsQuest: Quest<AlternateTask, unknown> = {
+export const EmbezzlerFightsQuest: Quest<AlternateTask> = {
   name: "Lucky Embezzlers",
   ready: () =>
     getBestLuckyAdventure().phase === "target" &&

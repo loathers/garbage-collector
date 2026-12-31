@@ -144,11 +144,11 @@ export function freeFightOutfit(
     const familiarExpValue =
       (undelay(famExpValue.get(outfit.familiar)) ?? 0) * winWeight;
 
-    outfit.modifier.push(
-      familiarExpValue
-        ? `${familiarExpValue} Familiar Experience`
-        : "Familiar Weight",
-    );
+    if (familiarExpValue) {
+      outfit.modifierMap["Familiar Experience"] ??= familiarExpValue;
+    } else {
+      outfit.modifierMap["Familiar Weight"] ??= 1;
+    }
   }
 
   const bjornChoice = chooseBjorn(outfit.familiar, values, { outcomes });

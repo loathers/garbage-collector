@@ -9,7 +9,6 @@ import {
   handlingChoice,
   Item,
   logprint,
-  maximize,
   myBasestat,
   myClass,
   myLevel,
@@ -49,6 +48,7 @@ import {
   sinceKolmafiaRevision,
   withCombatFlags,
 } from "libram";
+import { maximizeMp } from "./outfit/modifiers";
 import { withVIPClan } from "./clan";
 import { stash } from "./stash";
 import { prepareForCleanup } from "./cleanup";
@@ -515,7 +515,7 @@ export function main(argString = ""): void {
             if (get("_lastPirateRealmIsland") === $location`Dessert Island`) {
               runGarboQuests([CockroachFinish]); // If it's Dessert island, no need to buff beforehand
             }
-            maximize("MP", false); // Remove our piraterealm eyepatch after we leave piraterealm
+            maximizeMp(); // Remove our piraterealm eyepatch after we leave piraterealm
           }
           // 0. diet stuff.
           if (
@@ -559,7 +559,7 @@ export function main(argString = ""): void {
           // 2. do some target copy stuff
           freeFights();
           runGarboQuests([CockroachFinish]); // Fight the giant giant crab after we've dieted for some extra buffs
-          maximize("MP", false); // Remove our piraterealm eyepatch after we leave piraterealm
+          maximizeMp(); // Remove our piraterealm eyepatch after we leave piraterealm
           if (
             sober() &&
             !have($item`Spooky Putty monster`) &&
@@ -576,7 +576,7 @@ export function main(argString = ""): void {
             // 3. burn turns at barf
             globalOptions.farmingStarted = true;
             potionSetup(false);
-            maximize("MP", false);
+            maximizeMp();
             meatMood().execute(estimatedGarboTurns());
             runGarboQuests([BuffExtensionQuest, PostBuffExtensionQuest]);
             if (!targetingMeat()) runGarboQuests([EmbezzlerFightsQuest]);

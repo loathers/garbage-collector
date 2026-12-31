@@ -57,7 +57,7 @@ const AscendingTasks: GarboTask[] = [
   })),
 ];
 
-export const AscendingQuest: Quest<GarboTask, unknown> = {
+export const AscendingQuest: Quest<GarboTask> = {
   name: "Ascend",
   tasks: AscendingTasks,
 };

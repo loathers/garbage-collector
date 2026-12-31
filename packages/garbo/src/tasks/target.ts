@@ -30,7 +30,7 @@ import { globalOptions } from "../config";
 import { amuletCoinValue } from "../familiar/lib";
 import { sober } from "../lib";
 
-export const SetupTargetCopyQuest: Quest<GarboTask, unknown> = {
+export const SetupTargetCopyQuest: Quest<GarboTask> = {
   name: "SetupTargetCopy",
   ready: () => sober(),
   tasks: [

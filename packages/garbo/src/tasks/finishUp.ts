@@ -26,7 +26,7 @@ function getAutosellableMeltingJunk(): Item[] {
   );
 }
 
-export const FinishUpQuest: Quest<GarboTask, unknown> = {
+export const FinishUpQuest: Quest<GarboTask> = {
   name: "Finish Up",
   tasks: [
     {

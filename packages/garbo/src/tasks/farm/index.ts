@@ -4,13 +4,9 @@ import { NonBarfTurnQuest } from "./nonBarfTurn";
 import { TurnGenQuest } from "./turnGen";
 import { WandererQuest } from "./wanderer";
 import { Quest } from "grimoire-kolmafia";
-import { FarmingContext } from "../context";
-import { GarboTask } from "../engine";
+import { FarmingTask } from "../engine";
 
-export const FarmQuests = (): Quest<
-  GarboTask<FarmingContext>,
-  FarmingContext
->[] => [
+export const FarmQuests = (): Quest<FarmingTask>[] => [
   TurnGenQuest,
   DailyExtrasQuest,
   WandererQuest,

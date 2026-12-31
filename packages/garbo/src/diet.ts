@@ -101,6 +101,7 @@ import {
   withProperties,
   withProperty,
 } from "libram";
+import { maximizeParameters } from "./outfit/modifiers";
 import { acquire, priceCaps } from "./acquire";
 import { withVIPClan } from "./clan";
 import { globalOptions } from "./config";
@@ -1725,7 +1726,12 @@ const elementalResistAction =
   (element: Element): ItemAction =>
   (countToConsume, menuItem) => {
     if (myMaxhp() < 1000 * (1 - elementalResistance(element) / 100)) {
-      maximizeCached(["0.05 HP", `${element} Resistance`]);
+      maximizeCached(
+        maximizeParameters({
+          "Maximum HP": 0.05,
+          [`${element} Resistance`]: 1,
+        }),
+      );
       if (myMaxhp() < 1000 * (1 - elementalResistance(element) / 100)) {
         throw `Could not achieve enough ${element} resistance for ${menuItem.item}.`;
       }
