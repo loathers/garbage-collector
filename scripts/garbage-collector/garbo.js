@@ -16738,7 +16738,6 @@ var CombatStrategy = /*#__PURE__*/function () {
         for (_iterator0.s(); !(_step0 = _iterator0.n()).done;) {
           _loop();
         }
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } catch (err) {
         _iterator0.e(err);
       } finally {
@@ -16846,23 +16845,81 @@ var FORCE_REFRESH_REQUIREMENT = new Requirement([], {
   forceUpdate: true
 });
 var outfitSlots = ["hat", "back", "weapon", "offhand", "shirt", "pants", "acc1", "acc2", "acc3", "famequip"];
+var booleanModifierNames = new Set(booleanModifiers);
+function modifierEntries(modifiers) {
+  // A libram Modifiers object can also contain strings and arrays the maximizer can't use.
+  return Object.entries(modifiers).filter(_ref => {
+    var _ref2 = _slicedToArray(_ref, 2),
+      name = _ref2[0],
+      value = _ref2[1];
+    return value !== undefined && !Array.isArray(value) && (typeof value !== "string" || name === "Outfit");
+  });
+}
+function copyModifiers(modifiers) {
+  var destination = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+  var target = destination;
+  var _iterator = _createForOfIteratorHelper(modifierEntries(modifiers)),
+    _step;
+  try {
+    for (_iterator.s(); !(_step = _iterator.n()).done;) {
+      var _step$value = _slicedToArray(_step.value, 2),
+        name = _step$value[0],
+        value = _step$value[1];
+      target[name] = typeof value === "object" ? _objectSpread2({}, value) : value;
+    }
+  } catch (err) {
+    _iterator.e(err);
+  } finally {
+    _iterator.f();
+  }
+  return destination;
+}
 var weaponHands = i => i ? kolmafia.weaponHands(i) : 0;
 var modeableCommands = ["backupcamera", "umbrella", "snowsuit", "edpiece", "retrocape", "parka", "jillcandle"];
+/**
+ * Subclasses with constructor arguments read them from the existing outfit
+ * when cloning and from the current player state when calling `current()`.
+ *
+ * @example
+ * class MyOutfit extends Outfit<typeof MyOutfit> {
+ *   location: Location;
+ *
+ *   constructor(location: Location) {
+ *     super(() => [this.location]);
+ *     this.location = location;
+ *   }
+ *
+ *   static override currentArgs() {
+ *     return [myLocation()] as const;
+ *   }
+ * }
+ *
+ * const outfit = MyOutfit.from(spec, null, location);
+ * const current = MyOutfit.current();
+ */
 var Outfit = /*#__PURE__*/function () {
   function Outfit() {
+    for (var _len = arguments.length, _ref3 = new Array(_len), _key = 0; _key < _len; _key++) {
+      _ref3[_key] = arguments[_key];
+    }
+    var cloneArgs = _ref3[0];
     _classCallCheck(this, Outfit);
     this.equips = new Map();
     this.riders = new Map();
     this.modes = {};
     this.skipDefaults = false;
+    /** Raw maximizer expressions. */
     this.modifier = [];
+    /** Structured objectives. Later specs override earlier values only for defined entries. */
+    this.modifierMap = {};
     this.avoid = [];
     this.bonuses = new Map();
     this.postActions = [];
     this.preActions = [];
+    this.cloneArgs = cloneArgs !== null && cloneArgs !== void 0 ? cloneArgs : () => [];
   }
   /**
-   * Create an outfit from your current player state.
+   * Read the constructor arguments for a snapshot of the current player state.
    */
   return _createClass(Outfit, [{
     key: "equippedAmount",
@@ -17032,19 +17089,19 @@ var Outfit = /*#__PURE__*/function () {
   }, {
     key: "applyBonuses",
     value: function applyBonuses(items, reducer) {
-      var _iterator = _createForOfIteratorHelper(items),
-        _step;
+      var _iterator2 = _createForOfIteratorHelper(items),
+        _step2;
       try {
-        for (_iterator.s(); !(_step = _iterator.n()).done;) {
-          var _step$value = _slicedToArray(_step.value, 2),
-            item = _step$value[0],
-            value = _step$value[1];
+        for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
+          var _step2$value = _slicedToArray(_step2.value, 2),
+            item = _step2$value[0],
+            value = _step2$value[1];
           this.applyBonus(item, value, reducer);
         }
       } catch (err) {
-        _iterator.e(err);
+        _iterator2.e(err);
       } finally {
-        _iterator.f();
+        _iterator2.f();
       }
     }
     /**
@@ -17113,17 +17170,17 @@ var Outfit = /*#__PURE__*/function () {
         var itemOrItems = spec[slotName];
         if (itemOrItems !== undefined && !this.equip(itemOrItems, slot)) succeeded = false;
       }
-      var _iterator2 = _createForOfIteratorHelper((_b = spec === null || spec === void 0 ? void 0 : spec.equip) !== null && _b !== void 0 ? _b : []),
-        _step2;
+      var _iterator3 = _createForOfIteratorHelper((_b = spec === null || spec === void 0 ? void 0 : spec.equip) !== null && _b !== void 0 ? _b : []),
+        _step3;
       try {
-        for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
-          var item = _step2.value;
+        for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
+          var item = _step3.value;
           if (!this.equip(item)) succeeded = false;
         }
       } catch (err) {
-        _iterator2.e(err);
+        _iterator3.e(err);
       } finally {
-        _iterator2.f();
+        _iterator3.f();
       }
       if ((spec === null || spec === void 0 ? void 0 : spec.familiar) !== undefined) {
         if (!this.equip(spec.familiar)) succeeded = false;
@@ -17131,8 +17188,19 @@ var Outfit = /*#__PURE__*/function () {
       (_this$avoid = this.avoid).push.apply(_this$avoid, _toConsumableArray((_c = spec === null || spec === void 0 ? void 0 : spec.avoid) !== null && _c !== void 0 ? _c : []));
       this.skipDefaults = this.skipDefaults || ((_d = spec.skipDefaults) !== null && _d !== void 0 ? _d : false);
       if (spec.modifier) {
-        var _this$modifier;
-        if (Array.isArray(spec.modifier)) (_this$modifier = this.modifier).push.apply(_this$modifier, _toConsumableArray(spec.modifier));else this.modifier.push(spec.modifier);
+        var modifiers = Array.isArray(spec.modifier) ? spec.modifier : [spec.modifier];
+        var _iterator4 = _createForOfIteratorHelper(modifiers),
+          _step4;
+        try {
+          for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
+            var modifier = _step4.value;
+            if (typeof modifier === "string") this.modifier.push(modifier);else copyModifiers(modifier, this.modifierMap);
+          }
+        } catch (err) {
+          _iterator4.e(err);
+        } finally {
+          _iterator4.f();
+        }
       }
       if (spec.modes) {
         if (!this.setModes(spec.modes)) {
@@ -17215,13 +17283,13 @@ var Outfit = /*#__PURE__*/function () {
         return targets.includes(current);
       }
       // Gather the set of riders that are equipped in other rider slots.
-      var otherRiders = _toConsumableArray(this.riders.entries()).filter(_ref => {
-        var _ref2 = _slicedToArray(_ref, 1),
-          key = _ref2[0];
+      var otherRiders = _toConsumableArray(this.riders.entries()).filter(_ref4 => {
+        var _ref5 = _slicedToArray(_ref4, 1),
+          key = _ref5[0];
         return slot !== key;
-      }).map(_ref3 => {
-        var _ref4 = _slicedToArray(_ref3, 2),
-          value = _ref4[1];
+      }).map(_ref6 => {
+        var _ref7 = _slicedToArray(_ref6, 2),
+          value = _ref7[1];
         return value;
       });
       var fam = targets.find(f => have$R(f) && this.familiar !== f && !otherRiders.includes(f));
@@ -17343,6 +17411,40 @@ var Outfit = /*#__PURE__*/function () {
       var _this$preActions;
       (_this$preActions = this.preActions).push.apply(_this$preActions, arguments);
     }
+    /** Return a snapshot of the raw and structured objectives as maximizer expressions. */
+  }, {
+    key: "maximizeParameters",
+    value: function maximizeParameters() {
+      var parameters = _toConsumableArray(this.modifier);
+      var _iterator5 = _createForOfIteratorHelper(modifierEntries(this.modifierMap)),
+        _step5;
+      try {
+        for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
+          var _step5$value = _slicedToArray(_step5.value, 2),
+            name = _step5$value[0],
+            value = _step5$value[1];
+          if (typeof value === "number") {
+            var objective = booleanModifierNames.has(name) ? `modbonus ${name}` : name;
+            parameters.push(`${value} ${objective}`);
+          } else if (typeof value === "boolean") parameters.push(`${value ? "+" : "-"}${name}`);else if (typeof value === "string") parameters.push(`"outfit ${value}"`);else if (typeof value === "object") {
+            var _value$weight = value.weight,
+              weight = _value$weight === void 0 ? 1 : _value$weight,
+              min = value.min,
+              max = value.max;
+            // Libram sorts objectives, so keep the limits together with their modifier.
+            var _objective = `${weight} ${name}`;
+            if (min !== undefined) _objective += ` ${min} min`;
+            if (max !== undefined) _objective += ` ${max} max`;
+            parameters.push(_objective);
+          }
+        }
+      } catch (err) {
+        _iterator5.e(err);
+      } finally {
+        _iterator5.f();
+      }
+      return parameters;
+    }
     /**
      * Equip this outfit.
      */
@@ -17372,24 +17474,24 @@ var Outfit = /*#__PURE__*/function () {
       // 3. Equipment that will be used in a different slot than
       // where it is currently equipped, to avoid a mafia issue.
       // Order is anchored here to prevent DFSS shenanigans
-      var _iterator3 = _createForOfIteratorHelper(nonaccessorySlots),
-        _step3;
+      var _iterator6 = _createForOfIteratorHelper(nonaccessorySlots),
+        _step6;
       try {
-        for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
-          var slot = _step3.value;
+        for (_iterator6.s(); !(_step6 = _iterator6.n()).done;) {
+          var slot = _step6.value;
           if (targetEquipment.includes(kolmafia.equippedItem(slot)) && this.equips.get(slot) !== kolmafia.equippedItem(slot) || this.avoid.includes(kolmafia.equippedItem(slot))) kolmafia.equip(slot, $item.none);
         }
         // Then we equip all the non-accessory equipment.
       } catch (err) {
-        _iterator3.e(err);
+        _iterator6.e(err);
       } finally {
-        _iterator3.f();
+        _iterator6.f();
       }
-      var _iterator4 = _createForOfIteratorHelper(nonaccessorySlots),
-        _step4;
+      var _iterator7 = _createForOfIteratorHelper(nonaccessorySlots),
+        _step7;
       try {
-        for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
-          var _slot = _step4.value;
+        for (_iterator7.s(); !(_step7 = _iterator7.n()).done;) {
+          var _slot = _step7.value;
           var equipment = this.equips.get(_slot);
           if (equipment) {
             kolmafia.equip(_slot, equipment);
@@ -17398,9 +17500,9 @@ var Outfit = /*#__PURE__*/function () {
         }
         // Next, we equip accessories
       } catch (err) {
-        _iterator4.e(err);
+        _iterator7.e(err);
       } finally {
-        _iterator4.f();
+        _iterator7.f();
       }
       var accessorySlots = $slots`acc1, acc2, acc3`;
       var accessoryEquips = accessorySlots.map(slot => this.equips.get(slot)).filter(item => item !== undefined);
@@ -17408,11 +17510,11 @@ var Outfit = /*#__PURE__*/function () {
       // already equipped in some accessory slot. There is no need to move them,
       // since KoL doesn't care what order accessories are equipped in.
       var missingAccessories = []; // accessories that are not already equipped
-      var _iterator5 = _createForOfIteratorHelper(accessoryEquips),
-        _step5;
+      var _iterator8 = _createForOfIteratorHelper(accessoryEquips),
+        _step8;
       try {
         var _loop = function _loop() {
-          var accessory = _step5.value;
+          var accessory = _step8.value;
           var alreadyEquipped = accessorySlots.find(slot => !usedSlots.has(slot) && kolmafia.equippedItem(slot) === accessory);
           if (alreadyEquipped) {
             usedSlots.add(alreadyEquipped);
@@ -17420,15 +17522,15 @@ var Outfit = /*#__PURE__*/function () {
             missingAccessories.push(accessory);
           }
         };
-        for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
+        for (_iterator8.s(); !(_step8 = _iterator8.n()).done;) {
           _loop();
         }
         // Then, for all accessories that are not currently equipped, use the first
         // open slot to place them.
       } catch (err) {
-        _iterator5.e(err);
+        _iterator8.e(err);
       } finally {
-        _iterator5.f();
+        _iterator8.f();
       }
       for (var _i3 = 0, _missingAccessories = missingAccessories; _i3 < _missingAccessories.length; _i3++) {
         var accessory = _missingAccessories[_i3];
@@ -17442,20 +17544,21 @@ var Outfit = /*#__PURE__*/function () {
       }
       // Remaining slots are filled by the maximizer
       var modes = convertToLibramModes(this.modes);
-      if (this.modifier.length > 0 || _toConsumableArray(this.bonuses).filter(_ref5 => {
-        var _ref6 = _slicedToArray(_ref5, 2),
-          value = _ref6[1];
+      var parameters = this.maximizeParameters();
+      if (parameters.length > 0 || _toConsumableArray(this.bonuses).filter(_ref8 => {
+        var _ref9 = _slicedToArray(_ref8, 2),
+          value = _ref9[1];
         return value;
       }).length > 0) {
-        var allRequirements = [new Requirement(this.modifier, {
-          forceEquip: _toConsumableArray(this.equips).filter(_ref7 => {
-            var _ref8 = _slicedToArray(_ref7, 2),
-              slot = _ref8[0],
-              item = _ref8[1];
+        var allRequirements = [new Requirement(parameters, {
+          forceEquip: _toConsumableArray(this.equips).filter(_ref0 => {
+            var _ref1 = _slicedToArray(_ref0, 2),
+              slot = _ref1[0],
+              item = _ref1[1];
             return item !== $item.none && (slot !== $slot`familiar` || $slots`familiar, off-hand`.includes(kolmafia.toSlot(item)));
-          }).map(_ref9 => {
-            var _ref0 = _slicedToArray(_ref9, 2),
-              item = _ref0[1];
+          }).map(_ref10 => {
+            var _ref11 = _slicedToArray(_ref10, 2),
+              item = _ref11[1];
             return item;
           }),
           preventSlot: _toConsumableArray(usedSlots),
@@ -17471,7 +17574,7 @@ var Outfit = /*#__PURE__*/function () {
             return;
           } else throw new Error("Failed to maximize properly!");
         }
-        kolmafia.logprint(`Maximize: ${this.modifier}`);
+        kolmafia.logprint(`Maximize: ${parameters}`);
       }
       // Set the modes of any equipped items.
       applyModes(modes);
@@ -17486,36 +17589,36 @@ var Outfit = /*#__PURE__*/function () {
       }
       // Verify that all equipment was indeed equipped
       if (this.familiar !== undefined && kolmafia.myFamiliar() !== this.familiar) throw `Failed to fully dress (expected: familiar ${this.familiar})`;
-      var _iterator6 = _createForOfIteratorHelper(nonaccessorySlots),
-        _step6;
+      var _iterator9 = _createForOfIteratorHelper(nonaccessorySlots),
+        _step9;
       try {
-        for (_iterator6.s(); !(_step6 = _iterator6.n()).done;) {
-          var _slot2 = _step6.value;
+        for (_iterator9.s(); !(_step9 = _iterator9.n()).done;) {
+          var _slot2 = _step9.value;
           if (this.equips.has(_slot2) && kolmafia.equippedItem(_slot2) !== this.equips.get(_slot2)) {
             throw `Failed to fully dress (expected: ${_slot2} ${this.equips.get(_slot2)})`;
           }
         }
       } catch (err) {
-        _iterator6.e(err);
+        _iterator9.e(err);
       } finally {
-        _iterator6.f();
+        _iterator9.f();
       }
-      var _iterator7 = _createForOfIteratorHelper(accessoryEquips),
-        _step7;
+      var _iterator0 = _createForOfIteratorHelper(accessoryEquips),
+        _step0;
       try {
         var _loop2 = function _loop2() {
-          var accessory = _step7.value;
+          var accessory = _step0.value;
           if (kolmafia.equippedAmount(accessory) < accessoryEquips.filter(acc => acc === accessory).length) {
             throw `Failed to fully dress (expected: acc ${accessory})`;
           }
         };
-        for (_iterator7.s(); !(_step7 = _iterator7.n()).done;) {
+        for (_iterator0.s(); !(_step0 = _iterator0.n()).done;) {
           _loop2();
         }
       } catch (err) {
-        _iterator7.e(err);
+        _iterator0.e(err);
       } finally {
-        _iterator7.f();
+        _iterator0.f();
       }
       for (var _i4 = 0, _arr = [[$slot`buddy-bjorn`, $item`Buddy Bjorn`, kolmafia.myBjornedFamiliar], [$slot`crown-of-thrones`, $item`Crown of Thrones`, kolmafia.myEnthronedFamiliar]]; _i4 < _arr.length; _i4++) {
         var _arr$_i = _slicedToArray(_arr[_i4], 3),
@@ -17531,49 +17634,52 @@ var Outfit = /*#__PURE__*/function () {
   }, {
     key: "dress",
     value: function dress() {
-      var _iterator8 = _createForOfIteratorHelper(this.preActions),
-        _step8;
+      var _iterator1 = _createForOfIteratorHelper(this.preActions),
+        _step1;
       try {
-        for (_iterator8.s(); !(_step8 = _iterator8.n()).done;) {
-          var action = _step8.value;
+        for (_iterator1.s(); !(_step1 = _iterator1.n()).done;) {
+          var action = _step1.value;
           action();
         }
       } catch (err) {
-        _iterator8.e(err);
+        _iterator1.e(err);
       } finally {
-        _iterator8.f();
+        _iterator1.f();
       }
       this._dress(false);
-      var _iterator9 = _createForOfIteratorHelper(this.postActions),
-        _step9;
+      var _iterator10 = _createForOfIteratorHelper(this.postActions),
+        _step10;
       try {
-        for (_iterator9.s(); !(_step9 = _iterator9.n()).done;) {
-          var _action = _step9.value;
+        for (_iterator10.s(); !(_step10 = _iterator10.n()).done;) {
+          var _action = _step10.value;
           _action();
         }
       } catch (err) {
-        _iterator9.e(err);
+        _iterator10.e(err);
       } finally {
-        _iterator9.f();
+        _iterator10.f();
       }
     }
     /**
-     * Build an Outfit identical to this outfit.
+     * Copy the outfit into a new instance of the same class.
      */
   }, {
     key: "clone",
     value: function clone() {
-      var result = new Outfit();
+      var OutfitClass = this.constructor;
+      var result = _construct(OutfitClass, _toConsumableArray(this.cloneArgs()));
       result.equips = new Map(this.equips);
       result.skipDefaults = this.skipDefaults;
       result.familiar = this.familiar;
       result.modifier = _toConsumableArray(this.modifier);
+      copyModifiers(this.modifierMap, result.modifierMap);
       result.avoid = _toConsumableArray(this.avoid);
       result.modes = _objectSpread2({}, this.modes);
+      if (this.modes.retrocape) result.modes.retrocape = _toConsumableArray(this.modes.retrocape);
       result.riders = new Map(this.riders);
       result.bonuses = new Map(this.bonuses);
-      result.beforeDress.apply(result, _toConsumableArray(this.preActions));
-      result.afterDress.apply(result, _toConsumableArray(this.postActions));
+      result.preActions = _toConsumableArray(this.preActions);
+      result.postActions = _toConsumableArray(this.postActions);
       return result;
     }
     /**
@@ -17583,8 +17689,11 @@ var Outfit = /*#__PURE__*/function () {
     key: "spec",
     value: function spec() {
       var _a;
+      var modifier = _toConsumableArray(this.modifier);
+      var modifierMap = copyModifiers(this.modifierMap);
+      if (Object.keys(modifierMap).length) modifier.push(modifierMap);
       var result = {
-        modifier: _toConsumableArray(this.modifier),
+        modifier,
         avoid: _toConsumableArray(this.avoid),
         skipDefaults: this.skipDefaults,
         modes: _objectSpread2({}, this.modes),
@@ -17609,12 +17718,17 @@ var Outfit = /*#__PURE__*/function () {
       return result;
     }
   }], [{
+    key: "currentArgs",
+    value: function currentArgs() {
+      return [];
+    }
+  }, {
     key: "current",
     value: function current() {
       var _a;
-      var outfit = new Outfit();
+      var outfit = _construct(this, _toConsumableArray(this.currentArgs()));
       var familiar = kolmafia.myFamiliar();
-      if (outfit.equip(familiar)) {
+      if (!outfit.equip(familiar)) {
         throw `Failed to create outfit from current state (expected: familiar ${familiar})`;
       }
       for (var _i6 = 0, _outfitSlots3 = outfitSlots; _i6 < _outfitSlots3.length; _i6++) {
@@ -17634,26 +17748,23 @@ var Outfit = /*#__PURE__*/function () {
     key: "from",
     value: function from(spec) {
       var error = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : null;
-      var _a;
-      var outfit = new Outfit();
+      for (var _len2 = arguments.length, args = new Array(_len2 > 2 ? _len2 - 2 : 0), _key2 = 2; _key2 < _len2; _key2++) {
+        args[_key2 - 2] = arguments[_key2];
+      }
+      var outfit = _construct(this, args);
       if (spec instanceof Requirement) {
-        var result = {};
-        result.modifier = spec.maximizeParameters;
-        if ((_a = spec.maximizeOptions.forceEquip) === null || _a === void 0 ? void 0 : _a.length) {
-          result.equip = spec.maximizeOptions.forceEquip;
-        }
-        result.avoid = spec.maximizeOptions.preventEquip;
-        result.bonuses = spec.maximizeOptions.bonusEquip;
-        if (spec.maximizeOptions.modes) {
-          result.modes = convertFromLibramModes(spec.maximizeOptions.modes);
-        }
-        // Not sure if this is necessary
-        var cleanedResult = Object.fromEntries(_toConsumableArray(Object.entries(result)).filter(_ref1 => {
-          var _ref10 = _slicedToArray(_ref1, 2),
-            v = _ref10[1];
-          return v !== undefined;
-        }));
-        return Outfit.from(cleanedResult);
+        var _spec$maximizeOptions = spec.maximizeOptions,
+          forceEquip = _spec$maximizeOptions.forceEquip,
+          preventEquip = _spec$maximizeOptions.preventEquip,
+          bonusEquip = _spec$maximizeOptions.bonusEquip,
+          modes = _spec$maximizeOptions.modes;
+        spec = {
+          modifier: spec.maximizeParameters,
+          equip: forceEquip,
+          avoid: preventEquip,
+          bonuses: bonusEquip,
+          modes: modes && convertFromLibramModes(modes)
+        };
       }
       var success = outfit.equip(spec);
       if (!success && error) throw error;
@@ -18250,22 +18361,6 @@ function lastEncounterWasWanderingNC() {
   }
 }
 
-/**
- * Extract a list of tasks from the provided quests.
- *
- * Each task name is prepended with the quest name ("Quest Name/Task Name").
- * The quest-local names referred to in task.after are updated appropriately.
- * The task completion condition is updated to include the quest completion.
- *
- * Tasks are returned in-order: all tasks from the first quest, then all tasks
- * from the second quest, etc.
- *
- * @param quests The list of quests. This method does not modify the quest
- *    objects or their tasks.
- * @param implicitAfter If true, each task with task.after = undefined will
- *    have a dependency added on the previous task in the list.
- * @returns A list of tasks from the input quests (with updated properties).
- */
 function getTasks(quests) {
   var implicitAfter = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : false;
   var verifyTaskDependencies = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : true;
@@ -18364,6 +18459,18 @@ function verifyDependencies(tasks) {
     _iterator4.f();
   }
   return tasks;
+}
+
+// KoLmafia and libram take maximizer expressions directly.
+function maximizeParameters(modifiers) {
+  var outfit = new Outfit();
+  outfit.modifierMap = modifiers;
+  return outfit.maximizeParameters();
+}
+function maximizeMp() {
+  return kolmafia.maximize(maximizeParameters({
+    "Maximum MP": 1
+  }).join(", "), false);
 }
 
 var FarmingMethod = /*#__PURE__*/function (FarmingMethod) {
@@ -20557,7 +20664,7 @@ function checkGithubVersion() {
     if (!project) {
       kolmafia.print("Garbo was not installed with git, unable to check for update.", HIGHLIGHT);
     } else {
-      kolmafia.print(`Local Version: ${kolmafia.gitInfo(project).commit} (built from ${"main"}@${"040afea023cf932cd2d9a72bfb697bb35a24ada8"})`);
+      kolmafia.print(`Local Version: ${kolmafia.gitInfo(project).commit} (built from ${"main"}@${"ab95cb8e935b002c46ab4fd4d671a63296a3e801"})`);
       if (!kolmafia.gitFetch(project)) {
         kolmafia.print("Failed to git fetch, unable to check for update.", "red");
       } else if (kolmafia.gitAtHead(project)) {
@@ -21673,20 +21780,18 @@ function createOutfit(location) {
   return outfit;
 }
 function applyDropValues(outfit, _ref5) {
+  var _outfit$modifierMap, _MeatDrop, _outfit$modifierMap2, _ItemDrop;
   var meatDropValue = _ref5.meatDropValue,
     itemDropValue = _ref5.itemDropValue;
   var _ref6 = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {},
     _ref6$winWeight = _ref6.winWeight,
     winWeight = _ref6$winWeight === void 0 ? 1 : _ref6$winWeight,
     maximumItemDrop = _ref6.maximumItemDrop;
-  // Libram sorts objectives, so avoid competing with explicit task weights.
-  if (!outfit.modifier.some(modifier => /\bmeat drop\b/i.test(modifier))) {
-    outfit.modifier.push(`${meatDropValue * winWeight} Meat Drop`);
-  }
-  if (!outfit.modifier.some(modifier => /\bitem drop\b/i.test(modifier))) {
-    var cap = maximumItemDrop === undefined ? "" : ` ${maximumItemDrop} Max`;
-    outfit.modifier.push(`${itemDropValue * winWeight} Item Drop${cap}`);
-  }
+  (_outfit$modifierMap = outfit.modifierMap)[_MeatDrop = "Meat Drop"] ?? (_outfit$modifierMap[_MeatDrop] = meatDropValue * winWeight);
+  (_outfit$modifierMap2 = outfit.modifierMap)[_ItemDrop = "Item Drop"] ?? (_outfit$modifierMap2[_ItemDrop] = {
+    weight: itemDropValue * winWeight,
+    max: maximumItemDrop
+  });
   outfit.modifier.push("-tie");
 }
 function bestBjornalike(outfit) {
@@ -24235,7 +24340,8 @@ var mimicExperienceValue = () => MEAT_TARGET_MULTIPLIER() * get$2("valueOfAdvent
 var specialFamiliarOutfits = new Map([[$familiar`Chest Mimic`, {
   configureOutfit: outfit => {
     if ($familiar`Chest Mimic`.experience < 550) {
-      outfit.modifier.push(`${mimicExperienceValue()} Familiar Experience`);
+      var _outfit$modifierMap, _FamiliarExperience;
+      (_outfit$modifierMap = outfit.modifierMap)[_FamiliarExperience = "Familiar Experience"] ?? (_outfit$modifierMap[_FamiliarExperience] = mimicExperienceValue());
     }
   },
   extraValue: _ref2 => {
@@ -24757,7 +24863,9 @@ function sniffCrateRun() {
 // equip latte and saber for lattesniff and saberfriends, if we want to
 // Crank up ML to make sure the crate survives several rounds; we may have some passive damage
 function sniffCrateRequirement() {
-  return new Requirement(["100 Monster Level"], {
+  return new Requirement(maximizeParameters({
+    "Monster Level": 100
+  }), {
     forceEquip: sniffEquipment(),
     preventEquip: $items`carnivorous potted plant`
   });
@@ -24847,7 +24955,10 @@ function springKickBanish() {
       return (_run$constraints$prep2 = (_run$constraints4 = run.constraints).preparation) === null || _run$constraints$prep2 === void 0 ? void 0 : _run$constraints$prep2.call(_run$constraints4);
     },
     // To prevent death of both self and monster
-    requirement: () => new Requirement(["100 Monster Level, 100 Muscle"], {
+    requirement: () => new Requirement(maximizeParameters({
+      "Monster Level": 100,
+      Muscle: 100
+    }), {
       preventEquip: $items`carnivorous potted plant, Kramco Sausage-o-Matic™`,
       forceEquip: [$item`spring shoes`]
     }),
@@ -24860,7 +24971,9 @@ var longBanishes = [combatItem($item`human musk`), combatItem($item`tryptophan d
   price: () => get$2("valueOfAdventure"),
   // Batter up takes an adventure, cost is slightly higher than this because of effect cost
   macro: () => Macro.skill($skill`Batter Up!`),
-  requirement: () => new Requirement(["100 Monster Level"], {
+  requirement: () => new Requirement(maximizeParameters({
+    "Monster Level": 100
+  }), {
     preventEquip: $items`carnivorous potted plant`,
     forceEquip: [getClub()]
   }),
@@ -26407,7 +26520,10 @@ function itemPriority(menuItems) {
 var consumeAction = (countToConsume, menuItem) => consumeSafe(countToConsume, menuItem.item, menuItem.additionalValue);
 var elementalResistAction = element => (countToConsume, menuItem) => {
   if (kolmafia.myMaxhp() < 1000 * (1 - kolmafia.elementalResistance(element) / 100)) {
-    maximizeCached(["0.05 HP", `${element} Resistance`]);
+    maximizeCached(maximizeParameters({
+      "Maximum HP": 0.05,
+      [`${element} Resistance`]: 1
+    }));
     if (kolmafia.myMaxhp() < 1000 * (1 - kolmafia.elementalResistance(element) / 100)) {
       throw `Could not achieve enough ${element} resistance for ${menuItem.item}.`;
     }
@@ -27116,7 +27232,7 @@ function toyCupidBow(outfit, adventure) {
   var familiar = outfit.familiar;
   if (!familiar || !have$g()) return new Map();
   // After the drop, only the bow's familiar experience can justify wearing it.
-  if (doneToday(familiar) && (!outfit.modifier.some(modifier => /familiar exp|famexp/i.test(modifier)) || turnsLeft() >= 5)) {
+  if (doneToday(familiar) && (outfit.modifierMap["Familiar Experience"] === undefined || turnsLeft() >= 5)) {
     return new Map();
   }
   var cupidBowValue = getCupidBowValues(adventure).get(familiar);
@@ -28166,7 +28282,6 @@ var itemStealZones = [{
   monster: $monster`smoke monster`,
   item: $item`transdermal smoke patch`,
   dropRate: 1,
-  maximize: [],
   requireMapTheMonsters: false,
   // Hertz Locker is a turn-taking superlikely after 40-50 turns that beats Map the Monsters
   isOpen: () => realmAvailable("spooky") && ($location`The Deep Dark Jungle`.turnsSpent < 39 || get$2("armoryUnlocked") || have$R($item`Armory keycard`)),
@@ -28177,7 +28292,6 @@ var itemStealZones = [{
   monster: $monster`ice bartender`,
   item: $item`perfect ice cube`,
   dropRate: 1,
-  maximize: [],
   requireMapTheMonsters: false,
   isOpen: () => realmAvailable("cold"),
   openCost: () => 0,
@@ -28187,7 +28301,12 @@ var itemStealZones = [{
   monster: $monster`bookbat`,
   item: $item`tattered scrap of paper`,
   dropRate: 1,
-  maximize: ["99 monster level 100 max"],
+  maximize: {
+    "Monster Level": {
+      weight: 99,
+      max: 100
+    }
+  },
   // Bookbats need up to +100 ML to survive the polar vortices
   requireMapTheMonsters: false,
   isOpen: () => have$R($item`[7302]Spookyraven library key`),
@@ -28198,7 +28317,12 @@ var itemStealZones = [{
   monster: $monster`toothless mastiff bitch`,
   item: $item`disintegrating spiky collar`,
   dropRate: 1,
-  maximize: ["99 muscle 100 max"],
+  maximize: {
+    Muscle: {
+      weight: 99,
+      max: 100
+    }
+  },
   // Ensure mastiff is at least 100 hp
   requireMapTheMonsters: false,
   isOpen: () => true,
@@ -28214,7 +28338,12 @@ var itemStealZones = [{
   monster: $monsters`bearpig topiary animal, elephant (meatcar?) topiary animal, spider (duck?) topiary animal`,
   item: $item`rusty hedge trimmers`,
   dropRate: 0.5,
-  maximize: ["99 monster level 11 max"],
+  maximize: {
+    "Monster Level": {
+      weight: 99,
+      max: 11
+    }
+  },
   // Topiary animals need an extra 11 HP to survive polar vortices
   requireMapTheMonsters: false,
   isOpen: () => kolmafia.myLevel() >= 9 && get$2("chasmBridgeProgress") >= 30 && get$2("twinPeakProgress") >= 15,
@@ -28226,7 +28355,12 @@ var itemStealZones = [{
   item: $item`stone wool`,
   requireMapTheMonsters: true,
   dropRate: 1,
-  maximize: ["99 monster level 100 max"],
+  maximize: {
+    "Monster Level": {
+      weight: 99,
+      max: 100
+    }
+  },
   // Sheeps need up to +100 ML to survive the polar vortices
   isOpen: () => get$2("lastTempleUnlock") === kolmafia.myAscensions(),
   openCost: () => 0,
@@ -28317,7 +28451,13 @@ function freeFightOutfit(adventureArgument) {
   equipRedPresentSunglasses(outfit);
   if (outfit.familiar !== $familiar`Patriotic Eagle`) {
     var familiarExpValue = (undelay(famExpValue.get(outfit.familiar)) ?? 0) * winWeight;
-    outfit.modifier.push(familiarExpValue ? `${familiarExpValue} Familiar Experience` : "Familiar Weight");
+    if (familiarExpValue) {
+      var _outfit$modifierMap, _FamiliarExperience;
+      (_outfit$modifierMap = outfit.modifierMap)[_FamiliarExperience = "Familiar Experience"] ?? (_outfit$modifierMap[_FamiliarExperience] = familiarExpValue);
+    } else {
+      var _outfit$modifierMap2, _FamiliarWeight;
+      (_outfit$modifierMap2 = outfit.modifierMap)[_FamiliarWeight = "Familiar Weight"] ?? (_outfit$modifierMap2[_FamiliarWeight] = 1);
+    }
   }
   var bjornChoice = chooseBjorn(outfit.familiar, values, {
     outcomes
@@ -28884,8 +29024,6 @@ function shouldRestoreSongBoomMeat(target) {
   return have$E() && sober() && song() === "Food Vibrations" && (dropProgress() < 10 || shouldWaitForCheaperFight(target)) && songChangesLeft() > 0;
 }
 
-// Wrap grimoire's getTasks because GarboTask isn't actually a task
-var getGarboTasks = getTasks;
 function staticLocation(adventure) {
   if (adventure instanceof kolmafia.Location) return adventure;
   if (typeof adventure === "object" && "location" in adventure) {
@@ -29248,7 +29386,7 @@ var SafeGarboEngine = /*#__PURE__*/function (_SafeGarboContextEngi) {
   }]);
 }(SafeGarboContextEngine);
 function runQuests(quests, EngineClass) {
-  var engine = new EngineClass(getGarboTasks(quests));
+  var engine = new EngineClass(getTasks(quests));
   try {
     engine.run();
   } finally {
@@ -29314,17 +29452,22 @@ function mimicEscape() {
   return tryFindFreeRunOrBanish(constraints) ?? undefined;
 }
 function monsterRequirements(monster) {
-  var maximize = ["-100 Thorns", "-100 Sporadic Thorns", "-100 Damage Aura", "-100 Sporadic Damage Aura"];
+  var modifiers = {
+    Thorns: -100,
+    "Sporadic Thorns": -100,
+    "Damage Aura": -100,
+    "Sporadic Damage Aura": -100
+  };
   var options = {
     preventEquip: $items`carnivorous potted plant, Kramco Sausage-o-Matic™`
   };
   switch (monster) {
     default:
-      maximize.push("100 Avoid Attack");
+      modifiers["Avoid Attack"] = 100;
       options.bonusEquip = new Map([[$item`unwrapped knock-off retro superhero cape`, 300], [$item`navel ring of navel gazing`, 50], [$item`ancient stone head`, 33], [$item`asteroid belt`, 25], [$item`attorney's badge`, 20], [$item`propeller beanie`, 10], [$item`Mayflower bouquet`, 6.5]]);
       break;
   }
-  return new Requirement(maximize, options);
+  return new Requirement(maximizeParameters(modifiers), options);
 }
 function monsterEffects(monster) {
   var effects = [];
@@ -29420,7 +29563,9 @@ var PostFreeFightTasks = [{
   outfit: () => {
     if (kolmafia.myMaxmp() >= 200) return {};
     return {
-      modifier: "MP"
+      modifier: {
+        "Maximum MP": 1
+      }
     };
   },
   prepare: () => kolmafia.restoreMp(200),
@@ -30526,7 +30671,9 @@ var ThesisTask = {
   ready: () => sober() && kolmafia.myAdventures() > 0 && !have$R($effect`Feeling Lost`) && have$R($familiar`Pocket Professor`) && $familiar`Pocket Professor`.experience >= 400,
   completed: () => get$2("_thesisDelivered"),
   outfit: () => freeFightOutfit(molemanReady() ? $monster`Moleman` : thesisPlan().location, {
-    modifier: ["100 Muscle"],
+    modifier: {
+      Muscle: 100
+    },
     familiar: $familiar`Pocket Professor`
   }),
   prepare: () => {
@@ -30850,7 +30997,9 @@ var GRIMACIA_TASK = {
     var canPickPocket = kolmafia.myClass() === $class`Accordion Thief` || kolmafia.myClass() === $class`Disco Bandit`;
     var bestPickpocketItem = $items`tiny black hole, mime army infiltration glove`.find(item => have$R(item) && kolmafia.canEquip(item));
     var spec = {
-      modifier: ["1000 Pickpocket Chance"],
+      modifier: {
+        "Pickpocket Chance": 1000
+      },
       equip: $items`Fourth of May Cosplay Saber`
     };
     if (have$R($familiar`Red-Nosed Snapper`)) {
@@ -31230,7 +31379,10 @@ freeFightTask({
         retrocape: ["robot", "kiss"]
       },
       avoid: $items`mutant crown, mutant arm, mutant legs, shield of the Skeleton Lord`,
-      modifier: kolmafia.numericModifier("Monster Level") >= 50 ? "-7 Monster Level" : "-Monster Level" // Above 50 ML, monsters resist stuns.
+      modifier: {
+        // Above 50 ML, monsters resist stuns.
+        "Monster Level": kolmafia.numericModifier("Monster Level") >= 50 ? -7 : -1
+      }
     }, {
       familiarOptions: {
         canChooseMacro: false,
@@ -31272,7 +31424,9 @@ freeFightTask({
   outfit: _ref16 => {
     var adventure = _ref16.adventure;
     return freeFightOutfit(adventure, {
-      modifier: ["1000 mainstat"],
+      modifier: {
+        [kolmafia.myPrimestat().toString()]: 1000
+      },
       avoid: $items`mutant crown, mutant arm, mutant legs, shield of the Skeleton Lord`
     }, {
       familiarOptions: {
@@ -31440,7 +31594,11 @@ freeFightTask({
   outfit: _ref24 => {
     var adventure = _ref24.adventure;
     return freeFightOutfit(adventure, {
-      modifier: get$2("_questPartyFairQuest") === "trash" ? ["100 Item Drop"] : get$2("_questPartyFairQuest") === "dj" ? ["100 Meat Drop"] : [],
+      modifier: get$2("_questPartyFairQuest") === "trash" ? {
+        "Item Drop": 100
+      } : get$2("_questPartyFairQuest") === "dj" ? {
+        "Meat Drop": 100
+      } : undefined,
       equip: get$2("_partyHard") ? $items`PARTY HARD T-shirt` : have$R($item`January's Garbage Tote`) && (!have$R($item`broken champagne bottle`) || get$2("garbageChampagneCharge") === 0) && (!have$R($item`deceased crimbo tree`) || get$2("garbageTreeCharge") === 0) ? $items`makeshift garbage shirt` : []
     });
   },
@@ -31558,7 +31716,7 @@ function possibleFreeFightQuestTentacleFights() {
 function freeFightQuest() {
   return {
     name: "Free Fight",
-    tasks: [].concat(_toConsumableArray(FreeFightTasks), _toConsumableArray(getGarboTasks([shadowRiftQuest()]))),
+    tasks: [].concat(_toConsumableArray(FreeFightTasks), _toConsumableArray(getTasks([shadowRiftQuest()]))),
     ready: () => sober() && kolmafia.myAdventures() > 0 && !have$R($effect`Feeling Lost`)
   };
 }
@@ -31640,7 +31798,10 @@ function sandwormSpec() {
   var spec = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
   var outfit = Outfit.from(spec, new Error(`Failed to construct outfit from spec ${JSON.stringify(spec)}`));
   var itemDropBonus = 0.1 / 10000 * garboValue($item`spice melange`);
-  outfit.modifier.push(`${itemDropBonus.toFixed(2)} Item Drop 10000 max`);
+  outfit.modifierMap["Item Drop"] = {
+    weight: Number(itemDropBonus.toFixed(2)),
+    max: 10000
+  };
   if (have$R($item`January's Garbage Tote`) && have$R($item`broken champagne bottle`) && get$2("garbageChampagneCharge") > 0) {
     outfit.equip($item`broken champagne bottle`);
   }
@@ -31885,7 +32046,9 @@ function burnMp() {
   burnLibrams();
 }
 var MP_OUTFIT = {
-  modifier: ["MP", "+switch disembodied hand", "+switch left-hand man"]
+  modifier: [{
+    "Maximum MP": 1
+  }, "+switch disembodied hand", "+switch left-hand man"]
 };
 var BuffExtensionTasks = [{
   name: "Platinum Yendorian Express Card",
@@ -31982,7 +32145,7 @@ var secondChainMacro = () => Macro.if_(globalOptions.target, Macro.externalIf(is
 function meatTargetSetup() {
   kolmafia.setLocation($location`Friar Ceremony Location`);
   potionSetup(false);
-  kolmafia.maximize("MP", false);
+  maximizeMp();
   meatMood({
     urKels: true,
     meat: targetMeat()
@@ -32075,7 +32238,9 @@ function dailyFights() {
         property: "_garbo_weightChain",
         macro: secondChainMacro,
         goalMaximize: spec => Outfit.from(_objectSpread2(_objectSpread2({}, spec), {}, {
-          modifier: ["Familiar Weight"]
+          modifier: {
+            "Familiar Weight": 1
+          }
         }), new Error(`Unable to build outfit for weight chain!`)).dress()
       }];
       for (var _i = 0, _potentialPocketProfe = potentialPocketProfessorLectures; _i < _potentialPocketProfe.length; _i++) {
@@ -32307,7 +32472,12 @@ var priorityFreeRunFightSources = [new FreeRunFight(() => have$R($familiar`Patri
   spec: {
     familiar: $familiar`Patriotic Eagle`,
     famequip: $items`little bitty bathysphere, das boot`,
-    modifier: ["ML 100 Max", "-Familiar Weight"],
+    modifier: {
+      "Monster Level": {
+        max: 100
+      },
+      "Familiar Weight": -1
+    },
     avoid: $items`Drunkula's wineglass`
   },
   location: kolmafia.canAdventure($location`Barf Mountain`) ? $location`Barf Mountain` : $location`The Dire Warren`
@@ -32365,7 +32535,7 @@ getBestItemStealZone() !== null, runSource => {
       var _spec$equip2;
       (_spec$equip2 = spec.equip) === null || _spec$equip2 === void 0 || _spec$equip2.push($item`bat wings`);
     }
-    spec.modifier = (zone === null || zone === void 0 ? void 0 : zone.maximize) ?? [];
+    spec.modifier = zone === null || zone === void 0 ? void 0 : zone.maximize;
     return spec;
   },
   location: () => {
@@ -32481,7 +32651,9 @@ new FreeRunFight(() => monsterManuelAvailable() && have$R($item`mayfly bait neck
       (_spec$equip3 = spec.equip) === null || _spec$equip3 === void 0 || _spec$equip3.push(bestPickpocketItem);
     }
     if (canPickPocket || bestPickpocketItem) {
-      spec.modifier = [`${pickPocketValue} Pickpocket Chance`];
+      spec.modifier = {
+        "Pickpocket Chance": pickPocketValue
+      };
     }
     return spec;
   },
@@ -33074,7 +33246,9 @@ var DailyTasks = [{
     speakeasyPoolTableVisited = true;
   },
   outfit: {
-    modifier: "Pool Skill"
+    modifier: {
+      "Pool Skill": 1
+    }
   },
   spendsTurn: false
 }, {
@@ -33312,7 +33486,9 @@ var DailyTasks = [{
     item: x
   })),
   outfit: {
-    modifier: "disco style"
+    modifier: {
+      "Disco Style": 1
+    }
   },
   spendsTurn: false
 }, {
@@ -34949,7 +35125,7 @@ var CockroachFinish = {
     }, {
       equip: $items`PirateRealm eyepatch`,
       avoid: $items`Roman Candelabra`,
-      beforeDress: [() => kolmafia.maximize("MP", false),
+      beforeDress: [maximizeMp,
       // Equip some MP stuff while we buff here since our myst was lowered while wearing eyepatch
       () => meatMood({
         meat: targetMeat()
@@ -35074,7 +35250,10 @@ function arrrborDayTasks() {
     adventure: $location`The Arrrboretum`,
     outfit: () => {
       return {
-        modifier: "MP Regen",
+        modifier: {
+          "MP Regen Min": 0.5,
+          "MP Regen Max": 0.5
+        },
         bonuses: new Map(_toConsumableArray(arrrborDayOffhand.entries()).map(_ref => {
           var _ref2 = _slicedToArray(_ref, 2),
             key = _ref2[0],
@@ -35167,9 +35346,10 @@ var yachtzeeQuest = [{
       var outfit = new Outfit();
       var overdrunk = !sober();
       var yachtzeeFamiliar = bestYachtzeeFamiliar();
-      outfit.modifier.push("20 Meat Drop", "-tie");
+      outfit.modifierMap["Meat Drop"] = 20;
+      outfit.modifier.push("-tie");
       if (!(yachtzeeFamiliar.underwater || have$R($effect`Driving Waterproofly`) || have$R($effect`Wet Willied`))) {
-        outfit.modifier.push("underwater familiar");
+        outfit.modifierMap["Underwater Familiar"] = true;
       }
       outfit.equip(getBestWaterBreathingEquipment(maximumYachtzees()).item);
       outfit.equip(bestFamUnderwaterGear(yachtzeeFamiliar));
@@ -35329,12 +35509,13 @@ function lavaDogs(additionalReady) {
         return createOutfit(adventure.location);
       }
       var avoid = $items`carnivorous potted plant, mutant crown, mutant arm, mutant legs, shield of the Skeleton Lord`;
-      var weapon = have$R($item`June cleaver`) ? $item`June cleaver` : [];
-      var modifier = ["Muscle"];
-      if (!have$R($item`June cleaver`)) modifier.push(`-7 Monster Level`);
+      var haveCleaver = have$R($item`June cleaver`);
       return freeFightOutfit(adventure, {
-        modifier,
-        weapon,
+        modifier: {
+          Muscle: 1,
+          "Monster Level": haveCleaver ? undefined : -7
+        },
+        weapon: haveCleaver ? $item`June cleaver` : [],
         avoid
       });
     },
@@ -35459,7 +35640,7 @@ var NonBarfTurnTasks = [{
   name: "Lava Dogs (sober)"
 }, lavaDogs(() => !willDrunkAdventure())), {}, {
   sobriety: "sober"
-})].concat(_toConsumableArray(getGarboTasks(yachtzeeQuest)), [// Use NC forces and adventure to get the Yachtzee NC
+})].concat(_toConsumableArray(getTasks(yachtzeeQuest)), [// Use NC forces and adventure to get the Yachtzee NC
 _objectSpread2(_objectSpread2({
   name: "Daily Dungeon (drunk)"
 }, dailyDungeon(() => willDrunkAdventure())), {}, {
@@ -35589,7 +35770,7 @@ var TurnGenTasks = [{
   name: "Sausage",
   ready: () => kolmafia.myAdventures() <= 1 + globalOptions.saveTurns,
   completed: () => howManySausagesCouldIEat() === 0,
-  prepare: () => kolmafia.maximize("MP", false),
+  prepare: maximizeMp,
   do: () => kolmafia.eat(howManySausagesCouldIEat(), $item`magical sausage`),
   spendsTurn: false
 }, {
@@ -35740,7 +35921,11 @@ var BarfTurnTasks = [{
   outfit: _ref7 => {
     var adventure = _ref7.adventure;
     return freeFightOutfit(adventure, {
-      modifier: get$2("ghostLocation") === $location`The Icy Peak` ? ["Cold Resistance 5 min"] : [],
+      modifier: get$2("ghostLocation") === $location`The Icy Peak` ? {
+        "Cold Resistance": {
+          min: 5
+        }
+      } : undefined,
       back: have$R($item`protonic accelerator pack`) ? $item`protonic accelerator pack` : []
     });
   },
@@ -35911,7 +36096,9 @@ var BarfTurnTasks = [{
   offhand: guaranteedBullseye() || have$R($item`spring shoes`) ? [] : $item`Roman Candelabra`,
   acc1: $item`Everfull Dart Holster`,
   acc2: guaranteedBullseye() || !have$R($item`spring shoes`) ? [] : $item`spring shoes`,
-  modifier: guaranteedBullseye() ? [] : "Monster Level"
+  modifier: guaranteedBullseye() ? undefined : {
+    "Monster Level": 1
+  }
 }), {
   name: "Darts: Bullseye",
   ready: safeToAttemptBullseye,
@@ -35964,7 +36151,9 @@ var BarfTurnTasks = [{
   outfit: () => {
     kolmafia.setLocation($location`The Sunken Party Yacht`);
     var spec = {
-      modifier: ["meat", "sea"],
+      modifier: [{
+        "Meat Drop": 1
+      }, "sea"],
       familiar: bestYachtzeeFamiliar(),
       avoid: $items`anemoney clip, cursed magnifying glass, Kramco Sausage-o-Matic™, cheap sunglasses, over-the-shoulder Folder Holder`
     };
@@ -36551,7 +36740,7 @@ function main() {
           if (get$2("_lastPirateRealmIsland") === $location`Dessert Island`) {
             runGarboQuests([CockroachFinish]); // If it's Dessert island, no need to buff beforehand
           }
-          kolmafia.maximize("MP", false); // Remove our piraterealm eyepatch after we leave piraterealm
+          maximizeMp(); // Remove our piraterealm eyepatch after we leave piraterealm
         }
         // 0. diet stuff.
         if (globalOptions.nodiet || get$2("_garboYachtzeeChainCompleted", false)) {
@@ -36581,7 +36770,7 @@ function main() {
         // 2. do some target copy stuff
         freeFights();
         runGarboQuests([CockroachFinish]); // Fight the giant giant crab after we've dieted for some extra buffs
-        kolmafia.maximize("MP", false); // Remove our piraterealm eyepatch after we leave piraterealm
+        maximizeMp(); // Remove our piraterealm eyepatch after we leave piraterealm
         if (sober() && !have$R($item`Spooky Putty monster`) && get$2("spookyPuttyCopiesMade") + Math.max(1, get$2("_raindohCopiesMade")) < 6) {
           stash.request($items`Spooky Putty sheet`);
         }
@@ -36591,7 +36780,7 @@ function main() {
           // 3. burn turns at barf
           globalOptions.farmingStarted = true;
           potionSetup(false);
-          kolmafia.maximize("MP", false);
+          maximizeMp();
           meatMood().execute(estimatedGarboTurns());
           runGarboQuests([BuffExtensionQuest, PostBuffExtensionQuest]);
           if (!targetingMeat()) runGarboQuests([EmbezzlerFightsQuest]);
